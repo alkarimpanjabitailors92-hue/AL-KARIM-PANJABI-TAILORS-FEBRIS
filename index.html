@@ -1158,13 +1158,70 @@
       renderApp();
     }
 
+    function escapeHtmlAttr(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function normalizeSearchText(val) {
+      return toEnNum(String(val ?? '')).trim().toLowerCase();
+    }
+
+    function getPosCatalogItemsHtml() {
+      const q = normalizeSearchText(posSearchTerm);
+      if (activePosTab === 'TAILOR') {
+        const filteredGarments = state.garments.filter((g) => !q || normalizeSearchText(g.name).includes(q));
+        if (filteredGarments.length === 0) {
+          return `<div class="col-span-full py-8 text-center text-xs text-slate-400 font-semibold">কোনো পোশাক পাওয়া যায়নি।</div>`;
+        }
+        return filteredGarments.map((g) => `
+          <button type="button" onclick="openGarmentMeasureModal('${g.id}')" class="p-3 rounded-xl border border-slate-200 hover:border-emerald-600 hover:bg-emerald-50/60 text-left transition flex flex-col justify-between gap-1.5 cursor-pointer">
+            <div class="flex items-center gap-2">
+              ${g.image ? `<img src="${g.image}" class="w-10 h-10 rounded-lg object-cover border shrink-0" />` : `<span class="w-9 h-9 rounded-lg bg-amber-100 flex items-center justify-center text-lg shrink-0">${g.icon || '👘'}</span>`}
+              <span class="font-extrabold text-xs text-slate-900 leading-tight">${g.name}</span>
+            </div>
+            <div class="text-[11px] font-extrabold text-emerald-700">মজুরি: ${formatTk(g.price)}</div>
+          </button>
+        `).join('');
+      }
+      const targetCat = activePosTab === 'FABRICS' ? 'Fabrics' : 'Product';
+      const filteredInv = state.inventory.filter((i) => i.category === targetCat && (!q || normalizeSearchText(i.name).includes(q) || normalizeSearchText(i.id).includes(q)));
+      if (filteredInv.length === 0) {
+        return `<div class="col-span-full py-8 text-center text-xs text-slate-400 font-semibold">কোনো আইটেম পাওয়া যায়নি।</div>`;
+      }
+      return filteredInv.map((it) => `
+        <button type="button" onclick="openInventorySellModal('${it.id}')" class="p-3 rounded-xl border border-slate-200 hover:border-emerald-600 hover:bg-emerald-50/60 text-left transition flex flex-col justify-between gap-1.5 cursor-pointer">
+          <div class="flex items-center gap-2">
+            ${it.image ? `<img src="${it.image}" class="w-10 h-10 rounded-lg object-cover border shrink-0" />` : `<span class="w-8 h-8 rounded-lg border flex items-center justify-center shrink-0" style="background:${it.colorHex || '#f1f5f9'}">${it.category === 'Fabrics' ? '🧵' : '🧢'}</span>`}
+            <span class="font-extrabold text-xs text-slate-900 leading-tight">${it.name}</span>
+          </div>
+          <div class="flex justify-between items-center text-[10px] font-bold">
+            <span class="text-slate-500">স্টক: ${toBnNum(it.stock)}</span>
+            <span class="text-emerald-700 font-extrabold">${formatTk(it.sellPrice)}</span>
+          </div>
+        </button>
+      `).join('');
+    }
+
+    function handlePosSearchInput(val) {
+      posSearchTerm = val;
+      const grid = document.getElementById('pos-catalog-grid');
+      if (grid) {
+        grid.innerHTML = getPosCatalogItemsHtml();
+      } else {
+        renderApp();
+      }
+    }
+
     function renderNewOrder() {
       if (isKarigorAdmin()) return `<div class="p-6 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-extrabold text-center">⛔ কারিগর প্যানেল থেকে নতুন অর্ডার নেওয়া যাবে না।</div>`;
 
-      const q = posSearchTerm.trim().toLowerCase();
-      const filteredGarments = state.garments.filter((g) => !q || g.name.toLowerCase().includes(q));
-      const filteredFabrics = state.inventory.filter((i) => i.category === 'Fabrics' && (!q || i.name.toLowerCase().includes(q)));
-      const filteredProducts = state.inventory.filter((i) => i.category === 'Product' && (!q || i.name.toLowerCase().includes(q)));
+      const filteredFabrics = state.inventory.filter((i) => i.category === 'Fabrics');
+      const filteredProducts = state.inventory.filter((i) => i.category === 'Product');
 
       const subTotal = cartItems.reduce((s, it) => s + Number(it.price || 0) * Number(it.qty || 1), 0);
       const disc = Math.max(0, Number(state.orderForm.discount || 0));
@@ -1184,114 +1241,11 @@
                   <button type="button" onclick="activePosTab='FABRICS'; renderApp();" class="px-3.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer ${activePosTab === 'FABRICS' ? 'bg-emerald-800 text-amber-300' : 'bg-slate-100 text-slate-700'}">🧵 গজ কাপড় (${toBnNum(filteredFabrics.length)})</button>
                   <button type="button" onclick="activePosTab='PRODUCTS'; renderApp();" class="px-3.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer ${activePosTab === 'PRODUCTS' ? 'bg-emerald-800 text-amber-300' : 'bg-slate-100 text-slate-700'}">🧢 প্রোডাক্ট (${toBnNum(filteredProducts.length)})</button>
                 </div>
-                <input type="text" value="${posSearchTerm}" oninput="posSearchTerm=this.value; renderApp(); setTimeout(()=>{const el=document.getElementById('pos-cat-search'); if(el){el.focus(); el.setSelectionRange(el.value.length, el.value.length);}},0);" id="pos-cat-search" placeholder="আইটেম খুঁজুন..." class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold outline-none focus:border-emerald-600" />
+                <input type="text" value="${escapeHtmlAttr(posSearchTerm)}" oninput="handlePosSearchInput(this.value)" id="pos-cat-search" placeholder="আইটেম খুঁজুন..." class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold outline-none focus:border-emerald-600" />
               </div>
 
-              ${activePosTab === 'TAILOR' ? `
-                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[62vh] overflow-y-auto pr-1">
-                  ${filteredGarments.map((g) => `
-                    <button type="button" onclick="openGarmentMeasureModal('${g.id}')" class="p-3 rounded-xl border border-slate-200 hover:border-emerald-600 hover:bg-emerald-50/60 text-left transition flex flex-col justify-between gap-1.5 cursor-pointer">
-                      <div class="flex items-center gap-2">
-                        ${g.image ? `<img src="${g.image}" class="w-10 h-10 rounded-lg object-cover border shrink-0" />` : `<span class="w-9 h-9 rounded-lg bg-amber-100 flex items-center justify-center text-lg shrink-0">${g.icon || '👘'}</span>`}
-                        <span class="font-extrabold text-xs text-slate-900 leading-tight">${g.name}</span>
-                      </div>
-                      <div class="text-[11px] font-extrabold text-emerald-700">মজুরি: ${formatTk(g.price)}</div>
-                    </button>
-                  `).join('')}
-                </div>
-              ` : `
-                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[62vh] overflow-y-auto pr-1">
-                  ${(activePosTab === 'FABRICS' ? filteredFabrics : filteredProducts).map((it) => `
-                    <button type="button" onclick="openInventorySellModal('${it.id}')" class="p-3 rounded-xl border border-slate-200 hover:border-emerald-600 hover:bg-emerald-50/60 text-left transition flex flex-col justify-between gap-1.5 cursor-pointer">
-                      <div class="flex items-center gap-2">
-                        ${it.image ? `<img src="${it.image}" class="w-10 h-10 rounded-lg object-cover border shrink-0" />` : `<span class="w-8 h-8 rounded-lg border flex items-center justify-center shrink-0" style="background:${it.colorHex || '#f1f5f9'}">${it.category === 'Fabrics' ? '🧵' : '🧢'}</span>`}
-                        <span class="font-extrabold text-xs text-slate-900 leading-tight">${it.name}</span>
-                      </div>
-                      <div class="flex justify-between items-center text-[10px] font-bold">
-                        <span class="text-slate-500">স্টক: ${toBnNum(it.stock)}</span>
-                        <span class="text-emerald-700 font-extrabold">${formatTk(it.sellPrice)}</span>
-                      </div>
-                    </button>
-                  `).join('')}
-                </div>
-              `}
-            </div>
-
-            <div class="lg:col-span-5 bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs space-y-3 flex flex-col justify-between">
-              <div class="space-y-3 text-xs">
-                <div class="font-extrabold text-sm text-slate-900 border-b pb-2">🧾 কাস্টমার তথ্য ও অর্ডার কার্ট</div>
-                <div class="grid grid-cols-2 gap-2">
-                  <div>
-                    <label class="block text-[11px] font-bold text-slate-600 mb-0.5">মোবাইল নম্বর *</label>
-                    <input type="tel" value="${state.orderForm.customerPhone || ''}" oninput="handleCustomerPhoneLookup(this.value)" placeholder="017XXXXXXXX" class="w-full px-2.5 py-2 rounded-xl border border-emerald-400 font-extrabold outline-none" />
-                  </div>
-                  <div>
-                    <label class="block text-[11px] font-bold text-slate-600 mb-0.5">কাস্টমারের নাম *</label>
-                    <input id="pos-cust-name" type="text" value="${state.orderForm.customerName || ''}" oninput="state.orderForm.customerName=this.value" placeholder="নাম লিখুন" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold outline-none" />
-                  </div>
-                </div>
-                <div class="grid grid-cols-3 gap-2">
-                  <div>
-                    <label class="block text-[10px] font-bold text-slate-600 mb-0.5">অর্ডার তারিখ</label>
-                    <input type="date" value="${state.orderForm.orderDate}" onchange="state.orderForm.orderDate=this.value" class="w-full px-2 py-1.5 rounded-xl border border-slate-300 font-bold text-[11px]" />
-                  </div>
-                  <div>
-                    <label class="block text-[10px] font-bold text-rose-700 mb-0.5">ডেলিভারি তারিখ *</label>
-                    <input type="date" value="${state.orderForm.deliveryDate}" onchange="state.orderForm.deliveryDate=this.value" class="w-full px-2 py-1.5 rounded-xl border border-rose-300 font-extrabold text-[11px]" />
-                  </div>
-                  <div>
-                    <label class="block text-[10px] font-bold text-slate-600 mb-0.5">ঠিকানা</label>
-                    <input id="pos-cust-addr" type="text" value="${state.orderForm.customerAddress || ''}" oninput="state.orderForm.customerAddress=this.value" placeholder="ঠিকানা" class="w-full px-2 py-1.5 rounded-xl border border-slate-300 font-bold text-[11px]" />
-                  </div>
-                </div>
-
-                <div class="space-y-1.5 max-h-52 overflow-y-auto border-t pt-2">
-                  ${cartItems.length === 0 ? `<div class="py-6 text-center text-slate-400 font-semibold">বাম পাশ থেকে পোশাক, কাপড় বা প্রোডাক্ট বাছাই করুন</div>` : cartItems.map((c) => `
-                    <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
-                      <div class="min-w-0">
-                        <div class="font-extrabold text-slate-900 truncate">${c.name} <span class="text-emerald-700">(x${toBnNum(c.qty)})</span></div>
-                        <div class="text-[10px] text-slate-500">দর: ${formatTk(c.price)} • মোট: <b>${formatTk(Number(c.price || 0) * Number(c.qty || 1))}</b></div>
-                      </div>
-                      <div class="flex items-center gap-1 shrink-0">
-                        ${c.type === 'tailor' ? `<button type="button" onclick="openGarmentMeasureModal('${c.refId}', '${c.uid}')" class="px-2 py-1 rounded-lg bg-amber-100 text-amber-950 font-bold cursor-pointer">মাপ</button>` : ''}
-                        <button type="button" onclick="removeCartItem('${c.uid}')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 font-bold cursor-pointer">✕</button>
-                      </div>
-                    </div>
-                  `).join('')}
-                </div>
-              </div>
-
-              <div class="border-t pt-3 space-y-2 text-xs">
-                <div class="flex justify-between font-bold text-slate-600"><span>মোট বিল:</span><span>${formatTk(subTotal)}</span></div>
-                <div class="flex justify-between font-extrabold text-slate-900"><span>নিট বিল (ডিসকাউন্ট বাদে):</span><span id="pos-net-total-val">${formatTk(netTotal)}</span></div>
-                <div class="grid grid-cols-2 gap-2">
-                  <div>
-                    <label class="block text-[11px] font-bold text-slate-600 mb-0.5">ডিসকাউন্ট (৳)</label>
-                    <input id="pos-disc-inp" type="number" min="0" value="${state.orderForm.discount ? state.orderForm.discount : ''}" placeholder="0" oninput="state.orderForm.discount=Number(this.value||0); updateNewOrderLiveTotals();" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-extrabold outline-none focus:border-emerald-600" />
-                  </div>
-                  <div>
-                    <div class="flex items-center justify-between mb-0.5">
-                      <label class="text-[11px] font-bold text-slate-700">নগদ জমা (৳)</label>
-                      <button type="button" onclick="applyFullPaidToNewOrder()" class="text-[10px] font-extrabold text-emerald-700 hover:underline cursor-pointer">পূর্ণ জমা</button>
-                    </div>
-                    <input id="pos-paid-inp" type="number" min="0" value="${state.orderForm.paidAmount ? state.orderForm.paidAmount : ''}" placeholder="0" oninput="state.orderForm.paidAmount=Number(this.value||0); updateNewOrderLiveTotals();" class="w-full px-2.5 py-2 rounded-xl border-2 border-emerald-500 font-extrabold text-sm outline-none" />
-                  </div>
-                </div>
-                <div class="grid grid-cols-2 gap-2">
-                  <div>
-                    <label class="block text-[11px] font-bold text-slate-600 mb-0.5">পেমেন্ট মাধ্যম</label>
-                    <select onchange="state.orderForm.paymentMethod=this.value" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold">
-                      ${['Cash', 'bKash', 'Nagad', 'Bank'].map((m) => `<option value="${m}" ${state.orderForm.paymentMethod === m ? 'selected' : ''}>${m}</option>`).join('')}
-                    </select>
-                  </div>
-                  <div id="pos-due-box" class="p-2 rounded-xl ${due > 0 ? 'bg-rose-50 border border-rose-200' : 'bg-emerald-50 border border-emerald-200'} text-right">
-                    <div class="text-[10px] font-bold ${due > 0 ? 'text-rose-700' : 'text-emerald-700'}">বর্তমান বাকি</div>
-                    <div id="pos-due-val" class="text-sm font-extrabold ${due > 0 ? 'text-rose-700' : 'text-emerald-800'}">${formatTk(due)}</div>
-                  </div>
-                </div>
-                <button type="button" onclick="confirmAndSaveOrder()" class="w-full py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-sm shadow cursor-pointer">
-                  ✓ অর্ডার কনফার্ম ও মেমো প্রিন্ট করুন
-                </button>
+              <div id="pos-catalog-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[62vh] overflow-y-auto pr-1">
+                ${getPosCatalogItemsHtml()}
               </div>
             </div>
           </div>
@@ -2290,15 +2244,124 @@
       }
     }
 
-    function renderOrdersList() {
-      const q = (state.orderSearch || '').trim().toLowerCase();
+    function getOrdersTableRowsHtml() {
+      const q = normalizeSearchText(state.orderSearch);
       const st = state.orderStatusFilter || 'ALL';
       const filteredRaw = state.orders.filter((o) => {
-        const matchQ = !q || o.id.toLowerCase().includes(q) || o.id.replace('ORD-', '').toLowerCase().includes(q) || (o.customerName || '').toLowerCase().includes(q) || (o.customerPhone || '').toLowerCase().includes(q);
+        const itemsNames = (o.items || []).map((it) => it.name || '').join(' ');
+        const searchableBlob = normalizeSearchText([
+          o.id,
+          String(o.id || '').replace('ORD-', ''),
+          o.customerName,
+          o.customerPhone,
+          o.customerAddress,
+          itemsNames
+        ].join(' '));
+        const matchQ = !q || searchableBlob.includes(q);
         const matchSt = st === 'ALL' || (o.status || 'Cutting') === st;
         return matchQ && matchSt;
       });
       const filtered = sortOrdersByUrgency(filteredRaw);
+
+      if (filtered.length === 0) {
+        return `<tr><td colspan="5" class="p-8 text-center text-slate-400 font-semibold">কোনো অর্ডার পাওয়া যায়নি।</td></tr>`;
+      }
+
+      return filtered.map((ord) => {
+        const bd = calculateFinancials([ord]).orderBreakdown[0];
+        const waMode = ord.status === 'Delivered' ? 'DELIVERED' : ord.status === 'Ready' ? 'READY' : 'ORDER';
+        const waUrl = buildWhatsAppOrderUrl(ord, waMode);
+        const urg = getDeliveryUrgencyInfo(ord);
+        const tailorItems = (ord.items || []).filter((it) => it.type === 'tailor');
+        const allSewDone = tailorItems.length > 0 && tailorItems.every((it) => it.sewingDoneBy);
+        const allCompDone = tailorItems.length > 0 && tailorItems.every((it) => it.completeDoneBy);
+        const sewWorkers = Array.from(new Set(tailorItems.map((it) => it.sewingDoneBy).filter(Boolean))).join(', ');
+        const compWorkers = Array.from(new Set(tailorItems.map((it) => it.completeDoneBy).filter(Boolean))).join(', ');
+
+        return `
+          <tr class="${urg.daysLeft <= 3 ? 'bg-amber-50/40' : ''} hover:bg-slate-50/80">
+            <td onclick="openOrderMeasurementsViewModal('${ord.id}')" class="p-3 cursor-pointer" title="ক্লিক করে পুরো মেজারমেন্ট দেখুন">
+              <div class="flex flex-wrap items-center gap-1">
+                <span class="px-2 py-0.5 rounded-md bg-emerald-900 text-amber-300 font-extrabold">#${ord.id.replace('ORD-', '')}</span>
+                ${urg.badgeHtml}
+                ${ord.status === 'Ready' ? `<span class="px-2 py-0.5 rounded-full bg-purple-100 text-purple-900 text-[10px] font-extrabold">✨ Ready</span>` : ''}
+                ${ord.status === 'Delivered' ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-extrabold">✅ ডেলিভারি সম্পন্ন</span>` : ''}
+              </div>
+              <div class="text-[11px] font-bold text-slate-700 mt-1">ডেলিভারি: ${formatDateNice(ord.deliveryDate)}</div>
+            </td>
+            <td onclick="openOrderMeasurementsViewModal('${ord.id}')" class="p-3 cursor-pointer" title="ক্লিক করে পুরো মেজারমেন্ট দেখুন">
+              <div class="font-extrabold text-slate-900 hover:text-emerald-800 underline decoration-dotted">${ord.customerName}</div>
+              <div class="text-[11px] text-slate-500">${ord.customerPhone}</div>
+              <div class="text-[10px] font-bold text-emerald-800 mt-0.5">${tailorItems.map((t) => `${t.name} (x${toBnNum(t.qty)})`).join(', ')}</div>
+            </td>
+            <td class="p-3">
+              ${tailorItems.length === 0 ? `<span class="text-slate-400">শুধু কাপড়/পণ্য</span>` : `
+                <div class="space-y-1.5">
+                  <div class="flex flex-wrap gap-1">
+                    ${tailorItems.map((it) => {
+                      const itemCutDone = Boolean(it.cuttingDone || it.sewingDoneBy || it.completeDoneBy);
+                      return `
+                        <button type="button" onclick="markSingleItemCuttingDone('${ord.id}', '${it.uid}', false)" class="px-2 py-1 rounded-lg font-extrabold text-[10.5px] cursor-pointer ${itemCutDone ? 'bg-slate-200 text-slate-700' : 'bg-amber-500 hover:bg-amber-600 text-slate-950'}">
+                          ${itemCutDone ? `✓ ${it.name} (x${toBnNum(it.qty)}) কাটিং` : `✂️ ${it.name} (x${toBnNum(it.qty)}) কাটিং ডান`}
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">
+                    <button type="button" onclick="openSelfServiceDoneModal('${ord.id}', 'SEWING')" class="px-2.5 py-1 rounded-lg font-extrabold text-[11px] cursor-pointer ${allSewDone ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' : 'bg-blue-600 hover:bg-blue-700 text-white'}">
+                      ${allSewDone ? `✓ সুইং (${sewWorkers})` : '🪡 সুইং ডান'}
+                    </button>
+                    <button type="button" onclick="openSelfServiceDoneModal('${ord.id}', 'COMPLETE')" class="px-2.5 py-1 rounded-lg font-extrabold text-[11px] cursor-pointer ${allCompDone ? 'bg-purple-100 text-purple-900 border border-purple-300' : 'bg-emerald-700 hover:bg-emerald-800 text-white'}">
+                      ${allCompDone ? `✓ কমপ্লিট (${compWorkers})` : '✨ কমপ্লিট ডান'}
+                    </button>
+                  </div>
+                </div>
+              `}
+            </td>
+            ${!isKarigorAdmin() ? `
+              <td class="p-3">
+                <div class="font-bold">মোট: ${formatTk(bd.netTotal)}</div>
+                <div class="text-[11px] font-extrabold ${bd.due > 0 ? 'text-rose-600' : 'text-emerald-700'}">বাকি: ${formatTk(bd.due)}</div>
+              </td>
+            ` : ''}
+            <td class="p-3 text-right">
+              <div class="inline-flex flex-wrap justify-end gap-1">
+                <button type="button" onclick="openOrderMeasurementsViewModal('${ord.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 font-extrabold cursor-pointer">📏 মাপ</button>
+                <button type="button" onclick="printOrderMemo('${ord.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-amber-300 font-extrabold cursor-pointer">🖨️ মেমো</button>
+                ${!isKarigorAdmin() ? `
+                  ${ord.status !== 'Delivered' ? `
+                    <button type="button" onclick="openDeliveryCheckoutModal('${ord.id}')" class="px-2.5 py-1.5 rounded-lg ${ord.status === 'Ready' ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-2xs' : 'bg-blue-600 hover:bg-blue-700 text-white'} font-extrabold cursor-pointer">📦 ডেলিভারি দিন</button>
+                  ` : ''}
+                  ${waUrl ? `<a href="${waUrl}" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-green-600 hover:bg-green-700 text-white font-extrabold">📲 ${ord.status === 'Ready' ? 'Ready WA' : 'WA'}</a>` : ''}
+                  <button type="button" onclick="openOrderPaymentModal('${ord.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white font-extrabold cursor-pointer">৳ পেমেন্ট</button>
+                ` : ''}
+                ${isMasterAdmin() ? `
+                  <select onchange="updateOrderStatus('${ord.id}', this.value)" class="px-2 py-1 rounded-lg border border-slate-300 font-bold text-[11px] bg-white">
+                    ${['Cutting', 'Sewing', 'Ready', 'Delivered'].map((stOpt) => `<option value="${stOpt}" ${(ord.status || 'Cutting') === stOpt ? 'selected' : ''}>${stOpt}</option>`).join('')}
+                  </select>
+                  ${tailorItems.length > 0 ? `<button type="button" onclick="openOrderMeasurementOnlyEditModal('${ord.id}')" class="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-300 font-extrabold cursor-pointer">✏️ মাপ এডিট</button>` : ''}
+                  <button type="button" onclick="loadOrderIntoFullEditor('${ord.id}')" class="px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-950 border border-amber-300 font-extrabold cursor-pointer">🔄 মেমো এডিট</button>
+                  <button type="button" onclick="deleteOrderRecord('${ord.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer">✕</button>
+                ` : ''}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function handleOrderSearchInput(val) {
+      state.orderSearch = val;
+      const tbody = document.getElementById('orders-table-body');
+      if (tbody) {
+        tbody.innerHTML = getOrdersTableRowsHtml();
+      } else {
+        renderApp();
+      }
+    }
+
+    function renderOrdersList() {
+      const st = state.orderStatusFilter || 'ALL';
 
       return `
         <div class="space-y-4">
@@ -2306,7 +2369,7 @@
             <div class="flex flex-col sm:flex-row gap-2.5 justify-between">
               <div class="relative flex-1">
                 <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
-                <input type="text" value="${state.orderSearch || ''}" oninput="state.orderSearch = this.value; renderApp(); setTimeout(() => { const el = document.getElementById('orders-search-inp'); if(el){ el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 0);" id="orders-search-inp" placeholder="মেমো নম্বর, কাস্টমারের নাম বা মোবাইল দিয়ে সার্চ করুন..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold outline-none focus:border-emerald-600" />
+                <input type="text" value="${escapeHtmlAttr(state.orderSearch || '')}" oninput="handleOrderSearchInput(this.value)" id="orders-search-inp" placeholder="মেমো নম্বর, কাস্টমারের নাম, মোবাইল, ঠিকানা বা পোশাক দিয়ে সার্চ করুন..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold outline-none focus:border-emerald-600" />
               </div>
               ${!isKarigorAdmin() ? `<button type="button" onclick="startFreshNewOrder()" class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold shrink-0 cursor-pointer">+ নতুন অর্ডার</button>` : ''}
             </div>
@@ -2335,88 +2398,8 @@
                     <th class="p-3 text-right">অ্যাকশন</th>
                   </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100">
-                  ${filtered.length === 0 ? `<tr><td colspan="5" class="p-8 text-center text-slate-400 font-semibold">কোনো অর্ডার পাওয়া যায়নি।</td></tr>` : filtered.map((ord) => {
-                    const bd = calculateFinancials([ord]).orderBreakdown[0];
-                    const waMode = ord.status === 'Delivered' ? 'DELIVERED' : ord.status === 'Ready' ? 'READY' : 'ORDER';
-                    const waUrl = buildWhatsAppOrderUrl(ord, waMode);
-                    const urg = getDeliveryUrgencyInfo(ord);
-                    const tailorItems = (ord.items || []).filter((it) => it.type === 'tailor');
-                    const allSewDone = tailorItems.length > 0 && tailorItems.every((it) => it.sewingDoneBy);
-                    const allCompDone = tailorItems.length > 0 && tailorItems.every((it) => it.completeDoneBy);
-                    const sewWorkers = Array.from(new Set(tailorItems.map((it) => it.sewingDoneBy).filter(Boolean))).join(', ');
-                    const compWorkers = Array.from(new Set(tailorItems.map((it) => it.completeDoneBy).filter(Boolean))).join(', ');
-
-                    return `
-                      <tr class="${urg.daysLeft <= 3 ? 'bg-amber-50/40' : ''} hover:bg-slate-50/80">
-                        <td onclick="openOrderMeasurementsViewModal('${ord.id}')" class="p-3 cursor-pointer" title="ক্লিক করে পুরো মেজারমেন্ট দেখুন">
-                          <div class="flex flex-wrap items-center gap-1">
-                            <span class="px-2 py-0.5 rounded-md bg-emerald-900 text-amber-300 font-extrabold">#${ord.id.replace('ORD-', '')}</span>
-                            ${urg.badgeHtml}
-                            ${ord.status === 'Ready' ? `<span class="px-2 py-0.5 rounded-full bg-purple-100 text-purple-900 text-[10px] font-extrabold">✨ Ready</span>` : ''}
-                            ${ord.status === 'Delivered' ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-extrabold">✅ ডেলিভারি সম্পন্ন</span>` : ''}
-                          </div>
-                          <div class="text-[11px] font-bold text-slate-700 mt-1">ডেলিভারি: ${formatDateNice(ord.deliveryDate)}</div>
-                        </td>
-                        <td onclick="openOrderMeasurementsViewModal('${ord.id}')" class="p-3 cursor-pointer" title="ক্লিক করে পুরো মেজারমেন্ট দেখুন">
-                          <div class="font-extrabold text-slate-900 hover:text-emerald-800 underline decoration-dotted">${ord.customerName}</div>
-                          <div class="text-[11px] text-slate-500">${ord.customerPhone}</div>
-                          <div class="text-[10px] font-bold text-emerald-800 mt-0.5">${tailorItems.map((t) => `${t.name} (x${toBnNum(t.qty)})`).join(', ')}</div>
-                        </td>
-                        <td class="p-3">
-                          ${tailorItems.length === 0 ? `<span class="text-slate-400">শুধু কাপড়/পণ্য</span>` : `
-                            <div class="space-y-1.5">
-                              <div class="flex flex-wrap gap-1">
-                                ${tailorItems.map((it) => {
-                                  const itemCutDone = Boolean(it.cuttingDone || it.sewingDoneBy || it.completeDoneBy);
-                                  return `
-                                    <button type="button" onclick="markSingleItemCuttingDone('${ord.id}', '${it.uid}', false)" class="px-2 py-1 rounded-lg font-extrabold text-[10.5px] cursor-pointer ${itemCutDone ? 'bg-slate-200 text-slate-700' : 'bg-amber-500 hover:bg-amber-600 text-slate-950'}">
-                                      ${itemCutDone ? `✓ ${it.name} (x${toBnNum(it.qty)}) কাটিং` : `✂️ ${it.name} (x${toBnNum(it.qty)}) কাটিং ডান`}
-                                    </button>
-                                  `;
-                                }).join('')}
-                              </div>
-                              <div class="flex flex-wrap gap-1.5">
-                                <button type="button" onclick="openSelfServiceDoneModal('${ord.id}', 'SEWING')" class="px-2.5 py-1 rounded-lg font-extrabold text-[11px] cursor-pointer ${allSewDone ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' : 'bg-blue-600 hover:bg-blue-700 text-white'}">
-                                  ${allSewDone ? `✓ সুইং (${sewWorkers})` : '🪡 সুইং ডান'}
-                                </button>
-                                <button type="button" onclick="openSelfServiceDoneModal('${ord.id}', 'COMPLETE')" class="px-2.5 py-1 rounded-lg font-extrabold text-[11px] cursor-pointer ${allCompDone ? 'bg-purple-100 text-purple-900 border border-purple-300' : 'bg-emerald-700 hover:bg-emerald-800 text-white'}">
-                                  ${allCompDone ? `✓ কমপ্লিট (${compWorkers})` : '✨ কমপ্লিট ডান'}
-                                </button>
-                              </div>
-                            </div>
-                          `}
-                        </td>
-                        ${!isKarigorAdmin() ? `
-                          <td class="p-3">
-                            <div class="font-bold">মোট: ${formatTk(bd.netTotal)}</div>
-                            <div class="text-[11px] font-extrabold ${bd.due > 0 ? 'text-rose-600' : 'text-emerald-700'}">বাকি: ${formatTk(bd.due)}</div>
-                          </td>
-                        ` : ''}
-                        <td class="p-3 text-right">
-                          <div class="inline-flex flex-wrap justify-end gap-1">
-                            <button type="button" onclick="openOrderMeasurementsViewModal('${ord.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 font-extrabold cursor-pointer">📏 মাপ</button>
-                            <button type="button" onclick="printOrderMemo('${ord.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-amber-300 font-extrabold cursor-pointer">🖨️ মেমো</button>
-                            ${!isKarigorAdmin() ? `
-                              ${ord.status !== 'Delivered' ? `
-                                <button type="button" onclick="openDeliveryCheckoutModal('${ord.id}')" class="px-2.5 py-1.5 rounded-lg ${ord.status === 'Ready' ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-2xs' : 'bg-blue-600 hover:bg-blue-700 text-white'} font-extrabold cursor-pointer">📦 ডেলিভারি দিন</button>
-                              ` : ''}
-                              ${waUrl ? `<a href="${waUrl}" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-green-600 hover:bg-green-700 text-white font-extrabold">📲 ${ord.status === 'Ready' ? 'Ready WA' : 'WA'}</a>` : ''}
-                              <button type="button" onclick="openOrderPaymentModal('${ord.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white font-extrabold cursor-pointer">৳ পেমেন্ট</button>
-                            ` : ''}
-                            ${isMasterAdmin() ? `
-                              <select onchange="updateOrderStatus('${ord.id}', this.value)" class="px-2 py-1 rounded-lg border border-slate-300 font-bold text-[11px] bg-white">
-                                ${['Cutting', 'Sewing', 'Ready', 'Delivered'].map((stOpt) => `<option value="${stOpt}" ${(ord.status || 'Cutting') === stOpt ? 'selected' : ''}>${stOpt}</option>`).join('')}
-                              </select>
-                              ${tailorItems.length > 0 ? `<button type="button" onclick="openOrderMeasurementOnlyEditModal('${ord.id}')" class="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-300 font-extrabold cursor-pointer">✏️ মাপ এডিট</button>` : ''}
-                              <button type="button" onclick="loadOrderIntoFullEditor('${ord.id}')" class="px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-950 border border-amber-300 font-extrabold cursor-pointer">🔄 মেমো এডিট</button>
-                              <button type="button" onclick="deleteOrderRecord('${ord.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer">✕</button>
-                            ` : ''}
-                          </div>
-                        </td>
-                      </tr>
-                    `;
-                  }).join('')}
+                <tbody id="orders-table-body" class="divide-y divide-slate-100">
+                  ${getOrdersTableRowsHtml()}
                 </tbody>
               </table>
             </div>
@@ -2724,9 +2707,7 @@
     // ==========================================
     // 7. INVENTORY (STOCK, PRODUCTS, FABRICS + GALLERY & CUT-PIECE)
     // ==========================================
-    function renderStockLedger() {
-      if (!isMasterAdmin()) return `<div class="p-6 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-extrabold text-center">⛔ শুধুমাত্র মাস্টার অ্যাডমিন সম্পূর্ণ স্টক ও পুঁজি হিসাব দেখতে পারবেন।</div>`;
-
+    function getStockLedgerComputedData() {
       const soldMap = {};
       let totalSoldRevenue = 0;
       (state.orders || []).forEach((ord) => {
@@ -2742,6 +2723,92 @@
         });
       });
 
+      const q = normalizeSearchText(stockLedgerSearch);
+      const filteredList = (state.inventory || []).filter((it) => {
+        const matchCat =
+          stockLedgerFilter === 'ALL' ||
+          (stockLedgerFilter === 'Fabrics' && it.category === 'Fabrics') ||
+          (stockLedgerFilter === 'Product' && it.category === 'Product') ||
+          (stockLedgerFilter === 'LOW' && Number(it.stock || 0) <= 15);
+        const matchQ = !q || normalizeSearchText(it.name).includes(q) || normalizeSearchText(it.id).includes(q);
+        return matchCat && matchQ;
+      });
+
+      let tableCostTotal = 0;
+      let tableSellTotal = 0;
+      let tableSoldRevTotal = 0;
+
+      const rowsHtml = filteredList.length === 0
+        ? `<tr><td colspan="8" class="p-8 text-center text-slate-400 font-bold">কোনো আইটেম পাওয়া যায়নি।</td></tr>`
+        : filteredList.map((it, idx) => {
+            const stk = Number(it.stock || 0);
+            const costP = Number(it.costPrice || 0);
+            const sellP = Number(it.sellPrice || 0);
+            const curCostVal = Math.round(stk * costP);
+            const curSellVal = Math.round(stk * sellP);
+            const soldInfo = soldMap[it.id] || { qty: 0, rev: 0 };
+
+            tableCostTotal += curCostVal;
+            tableSellTotal += curSellVal;
+            tableSoldRevTotal += soldInfo.rev;
+
+            const isLow = stk <= 15;
+            return `
+              <tr class="${isLow ? 'bg-rose-50/40' : 'hover:bg-slate-50/80'}">
+                <td class="p-2.5 font-extrabold text-slate-600">${toBnNum(idx + 1)}</td>
+                <td class="p-2.5">
+                  <div class="font-extrabold text-slate-900">${it.name}</div>
+                  <span class="inline-block px-2 py-0.2 rounded-full text-[10px] font-bold ${it.category === 'Fabrics' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-blue-50 text-blue-800 border border-blue-200'}">
+                    ${it.category === 'Fabrics' ? '🧵 গজ কাপড়' : '🧢 প্রোডাক্ট'}
+                  </span>
+                </td>
+                <td class="p-2.5 text-right font-bold text-slate-700">${formatTk(costP)}</td>
+                <td class="p-2.5 text-right font-bold text-emerald-800">${formatTk(sellP)}</td>
+                <td class="p-2.5 text-center">
+                  <span class="px-2.5 py-1 rounded-lg font-extrabold ${isLow ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-900'}">
+                    ${toBnNum(stk)} ${it.unit}
+                  </span>
+                </td>
+                <td class="p-2.5 text-right">
+                  <div class="font-extrabold text-slate-800">${toBnNum(soldInfo.qty)} ${it.unit}</div>
+                  <div class="text-[10px] font-bold text-slate-500">${formatTk(soldInfo.rev)}</div>
+                </td>
+                <td class="p-2.5 text-right font-extrabold text-slate-900">${formatTk(curCostVal)}</td>
+                <td class="p-2.5 text-right font-extrabold text-emerald-800">${formatTk(curSellVal)}</td>
+              </tr>
+            `;
+          }).join('');
+
+      const footHtml = `
+        <tr class="bg-emerald-950 text-amber-300 font-extrabold text-xs">
+          <td colspan="5" class="p-3 text-right">সর্বমোট (Grand Total — ${toBnNum(filteredList.length)} টি আইটেম):</td>
+          <td class="p-3 text-right">${formatTk(tableSoldRevTotal)}</td>
+          <td class="p-3 text-right">${formatTk(tableCostTotal)}</td>
+          <td class="p-3 text-right">${formatTk(tableSellTotal)}</td>
+        </tr>
+      `;
+
+      return { totalSoldRevenue, rowsHtml, footHtml };
+    }
+
+    function handleStockLedgerSearchInput(val) {
+      stockLedgerSearch = val;
+      const tbody = document.getElementById('stock-ledger-tbody');
+      const tfoot = document.getElementById('stock-ledger-tfoot');
+      if (tbody && tfoot) {
+        const computed = getStockLedgerComputedData();
+        tbody.innerHTML = computed.rowsHtml;
+        tfoot.innerHTML = computed.footHtml;
+      } else {
+        renderApp();
+      }
+    }
+
+    function renderStockLedger() {
+      if (!isMasterAdmin()) return `<div class="p-6 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-extrabold text-center">⛔ শুধুমাত্র মাস্টার অ্যাডমিন সম্পূর্ণ স্টক ও পুঁজি হিসাব দেখতে পারবেন।</div>`;
+
+      const computed = getStockLedgerComputedData();
+      const totalSoldRevenue = computed.totalSoldRevenue;
       const totalPurchasedAmount = (state.purchases || []).reduce((s, p) => s + Number(p.total || 0), 0);
 
       let allCostVal = 0;
@@ -2756,60 +2823,6 @@
       const fabricsCount = state.inventory.filter((i) => i.category === 'Fabrics').length;
       const productsCount = state.inventory.filter((i) => i.category === 'Product').length;
       const lowStockCount = state.inventory.filter((i) => Number(i.stock || 0) <= 15).length;
-
-      const q = stockLedgerSearch.trim().toLowerCase();
-      const filteredList = (state.inventory || []).filter((it) => {
-        const matchCat =
-          stockLedgerFilter === 'ALL' ||
-          (stockLedgerFilter === 'Fabrics' && it.category === 'Fabrics') ||
-          (stockLedgerFilter === 'Product' && it.category === 'Product') ||
-          (stockLedgerFilter === 'LOW' && Number(it.stock || 0) <= 15);
-        const matchQ = !q || (it.name || '').toLowerCase().includes(q) || (it.id || '').toLowerCase().includes(q);
-        return matchCat && matchQ;
-      });
-
-      let tableCostTotal = 0;
-      let tableSellTotal = 0;
-      let tableSoldRevTotal = 0;
-
-      const rowsHtml = filteredList.map((it, idx) => {
-        const stk = Number(it.stock || 0);
-        const costP = Number(it.costPrice || 0);
-        const sellP = Number(it.sellPrice || 0);
-        const curCostVal = Math.round(stk * costP);
-        const curSellVal = Math.round(stk * sellP);
-        const soldInfo = soldMap[it.id] || { qty: 0, rev: 0 };
-
-        tableCostTotal += curCostVal;
-        tableSellTotal += curSellVal;
-        tableSoldRevTotal += soldInfo.rev;
-
-        const isLow = stk <= 15;
-        return `
-          <tr class="${isLow ? 'bg-rose-50/40' : 'hover:bg-slate-50/80'}">
-            <td class="p-2.5 font-extrabold text-slate-600">${toBnNum(idx + 1)}</td>
-            <td class="p-2.5">
-              <div class="font-extrabold text-slate-900">${it.name}</div>
-              <span class="inline-block px-2 py-0.2 rounded-full text-[10px] font-bold ${it.category === 'Fabrics' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-blue-50 text-blue-800 border border-blue-200'}">
-                ${it.category === 'Fabrics' ? '🧵 গজ কাপড়' : '🧢 প্রোডাক্ট'}
-              </span>
-            </td>
-            <td class="p-2.5 text-right font-bold text-slate-700">${formatTk(costP)}</td>
-            <td class="p-2.5 text-right font-bold text-emerald-800">${formatTk(sellP)}</td>
-            <td class="p-2.5 text-center">
-              <span class="px-2.5 py-1 rounded-lg font-extrabold ${isLow ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-900'}">
-                ${toBnNum(stk)} ${it.unit}
-              </span>
-            </td>
-            <td class="p-2.5 text-right">
-              <div class="font-extrabold text-slate-800">${toBnNum(soldInfo.qty)} ${it.unit}</div>
-              <div class="text-[10px] font-bold text-slate-500">${formatTk(soldInfo.rev)}</div>
-            </td>
-            <td class="p-2.5 text-right font-extrabold text-slate-900">${formatTk(curCostVal)}</td>
-            <td class="p-2.5 text-right font-extrabold text-emerald-800">${formatTk(curSellVal)}</td>
-          </tr>
-        `;
-      }).join('');
 
       return `
         <div class="space-y-4">
@@ -2855,7 +2868,7 @@
                 <button type="button" onclick="stockLedgerFilter='Product'; renderApp();" class="px-3 py-1.5 rounded-xl font-extrabold cursor-pointer ${stockLedgerFilter === 'Product' ? 'bg-emerald-800 text-amber-300' : 'bg-slate-100 text-slate-700'}">🧢 শুধু প্রোডাক্ট (${toBnNum(productsCount)} টি)</button>
                 <button type="button" onclick="stockLedgerFilter='LOW'; renderApp();" class="px-3 py-1.5 rounded-xl font-extrabold cursor-pointer ${stockLedgerFilter === 'LOW' ? 'bg-rose-700 text-white' : 'bg-rose-50 text-rose-800 border border-rose-200'}">⚠️ কম স্টক (${toBnNum(lowStockCount)} টি)</button>
               </div>
-              <input id="stock-ledger-search" type="text" value="${stockLedgerSearch}" oninput="stockLedgerSearch=this.value; renderApp(); setTimeout(()=>{const el=document.getElementById('stock-ledger-search'); if(el){el.focus(); el.setSelectionRange(el.value.length, el.value.length);}},0);" placeholder="কাপড় বা পণ্যের নাম লিখুন..." class="px-3 py-1.5 rounded-xl border border-slate-300 font-bold outline-none focus:border-emerald-600" />
+              <input id="stock-ledger-search" type="text" value="${escapeHtmlAttr(stockLedgerSearch)}" oninput="handleStockLedgerSearchInput(this.value)" placeholder="কাপড় বা পণ্যের নাম লিখুন..." class="px-3 py-1.5 rounded-xl border border-slate-300 font-bold outline-none focus:border-emerald-600" />
             </div>
 
             <div class="overflow-x-auto border border-slate-200 rounded-xl">
@@ -2872,16 +2885,11 @@
                     <th class="p-2.5 text-right">বর্তমান বিক্রয় মূল্য (৳)</th>
                   </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100">
-                  ${filteredList.length === 0 ? `<tr><td colspan="8" class="p-8 text-center text-slate-400 font-bold">কোনো আইটেম পাওয়া যায়নি।</td></tr>` : rowsHtml}
+                <tbody id="stock-ledger-tbody" class="divide-y divide-slate-100">
+                  ${computed.rowsHtml}
                 </tbody>
-                <tfoot>
-                  <tr class="bg-emerald-950 text-amber-300 font-extrabold text-xs">
-                    <td colspan="5" class="p-3 text-right">সর্বমোট (Grand Total — ${toBnNum(filteredList.length)} টি আইটেম):</td>
-                    <td class="p-3 text-right">${formatTk(tableSoldRevTotal)}</td>
-                    <td class="p-3 text-right">${formatTk(tableCostTotal)}</td>
-                    <td class="p-3 text-right">${formatTk(tableSellTotal)}</td>
-                  </tr>
+                <tfoot id="stock-ledger-tfoot">
+                  ${computed.footHtml}
                 </tfoot>
               </table>
             </div>
