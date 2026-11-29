@@ -355,6 +355,9 @@
           if (remembered.userId) merged.auth.activeUserId = remembered.userId;
           if (remembered.userName) merged.auth.activeUserName = remembered.userName;
         }
+        // রিফ্রেশ করলে যেন কখনোই সেটিংস ও ব্যাকআপ পেজে আটকে না থাকে, সবসময় মূল ড্যাশবোর্ডে (বা কারিগর হলে অর্ডারে) খোলে
+        merged.activeTab = merged.auth.activeRole === 'KARIGOR' ? 'orders' : 'dashboard';
+        merged.sidebarOpen = false;
         return merged;
       } catch (err) {
         return fallback;
@@ -365,7 +368,12 @@
 
     function persistState() {
       try {
-        safeSetItem(STORAGE_KEY, JSON.stringify(state));
+        const stateToSave = {
+          ...state,
+          activeTab: isKarigorAdmin() ? 'orders' : 'dashboard',
+          sidebarOpen: false
+        };
+        safeSetItem(STORAGE_KEY, JSON.stringify(stateToSave));
       } catch (err) {}
       if (cloudDb && !isApplyingCloudUpdate) {
         const cloudPayload = {
