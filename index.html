@@ -34,6 +34,17 @@
         display: block !important;
         background: #fff !important;
       }
+      .print-page-break {
+        page-break-before: always !important;
+        break-before: page !important;
+      }
+      thead {
+        display: table-header-group !important;
+      }
+      tr, .print-keep-together {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+      }
     }
   </style>
 </head>
@@ -79,6 +90,7 @@
     // ==========================================
     const STORAGE_KEY = 'ALKARIM_ERP_STATE_V6';
     const REMEMBERED_AUTH_KEY = 'ALKARIM_ERP_REMEMBERED_AUTH_V1';
+    const DEFAULT_MEMO_NOTICE = '১. অর্ডার ও ডেলিভারির সময় মাপ ও ডিজাইন ভালোভাবে যাচাই করে নেবেন।\n২. অর্ডার কনফার্মের জন্য নির্ধারিত অগ্রিম প্রদান করতে হবে।\n৩. অর্ডার গ্রহণের পর অগ্রিম টাকা ফেরতযোগ্য নয়।\n৪. নির্ধারিত ডেলিভারির তারিখে পোশাক সংগ্রহ করার অনুরোধ রইল।\n৫. কাস্টমাইজড অর্ডারে বিশেষ শর্ত প্রযোজ্য ও অনাকাঙ্ক্ষিত কারণে সময় পরিবর্তন হতে পারে।';
 
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyBTgzhGTGazRsoV4O287kCcEPGNTwOaLZg",
@@ -158,6 +170,7 @@
     let workLogStageFilter = 'ALL';
     let workLogWorkerFilter = 'ALL';
     let activeSettingsSubTab = 'ADMIN';
+    let invSearchTerm = '';
 
     const DEFAULT_GARMENTS = [
       { id: 'GRM-01', name: 'এরাবিয়ান ক্লাসিক', icon: '👘', price: 600, karigorFee: 210, completeFee: 30, fields: PANJABI_FIELDS, designs: SPECIAL_DESIGNS, designRates: {} },
@@ -168,7 +181,7 @@
       { id: 'GRM-06', name: 'কল্লিদার ছাইটফারা', icon: '👘', price: 600, karigorFee: 210, completeFee: 30, fields: PANJABI_FIELDS, designs: SPECIAL_DESIGNS, designRates: {} },
       { id: 'GRM-07', name: 'একছাটা ছাইট ফারা', icon: '👘', price: 550, karigorFee: 190, completeFee: 30, fields: PANJABI_FIELDS, designs: SPECIAL_DESIGNS, designRates: {} },
       { id: 'GRM-08', name: 'একছাটা মাদানি ফারা', icon: '👘', price: 550, karigorFee: 190, completeFee: 30, fields: PANJABI_FIELDS, designs: SPECIAL_DESIGNS, designRates: {} },
-      { id: 'GRM-09', name: 'কল্লিদার মাদানি ফারা', icon: '👘', price: 600, karigorFee: 210, completeFee: 30, fields: PANJABI_FIELDS, designs: SPECIAL_DESIGNS, designRates: {} },
+      { id: 'GRM-09', name: 'কল্লিদার মাদানি ফারা', icon: '??', price: 600, karigorFee: 210, completeFee: 30, fields: PANJABI_FIELDS, designs: SPECIAL_DESIGNS, designRates: {} },
       { id: 'GRM-10', name: 'কাবলি', icon: '🧥', price: 800, karigorFee: 280, completeFee: 40, fields: PANJABI_FIELDS, designs: SPECIAL_DESIGNS, designRates: {} },
       { id: 'GRM-11', name: 'ফতুয়া', icon: '👕', price: 450, karigorFee: 160, completeFee: 25, fields: PANJABI_FIELDS, designs: SPECIAL_DESIGNS, designRates: {} },
       { id: 'GRM-12', name: 'কাতুয়া', icon: '👕', price: 450, karigorFee: 160, completeFee: 25, fields: PANJABI_FIELDS, designs: SPECIAL_DESIGNS, designRates: {} },
@@ -273,7 +286,7 @@
           logoImage: '',
           memoBannerImage: '',
           masterName: 'হাফেজ মো. আব্দুল কারীম',
-          memoNotice: '১. নির্ভুল কাজের প্রতিশ্রুতি নিয়ে আমরা আছি আপনার পাশে।\n২. বৈদ্যুতিক গোলযোগের কারণে ডেলিভারি ডেট পরিবর্তন হতে পারে।\n৩. ডেলিভারি স্লিপ ছাড়া কোনো অডিও/মৌখিক দাবি গ্রহণযোগ্য নয়। ৩০ দিনের মধ্যে ডেলিভারি না নিলে কর্তৃপক্ষ দায়ী থাকবে না।'
+          memoNotice: DEFAULT_MEMO_NOTICE
         },
         auth: {
           activeRole: remembered?.role || 'MASTER',
@@ -319,12 +332,12 @@
                 cuttingDone: false,
                 sewingDoneBy: '',
                 completeDoneBy: '',
-                linkedFabric: 'সইতেন জাপান (1)',
+                linkedFabric: 'মাইক্রো আদারস (1)',
                 measurements: { 'লম্বা': '৪৪', 'বডি': '৪০', 'কোমর': '৩৮', 'তিরা': '১৭.৫', 'হাতার লম্বা': '২৩', 'গলা': '১৫.৫' },
-                selectedDesigns: ['নেক বাটন প্লেট', 'রিং কফ হবে'],
+                selectedDesigns: ['ব্যান্ড ওপেন প্লেট', 'রিং কফ হবে'],
                 extraNote: '',
                 tagNote: 'সাদা বোতাম',
-                designNotes: 'নেক বাটন প্লেট, রিং কফ হবে'
+                designNotes: 'ব্যান্ড ওপেন প্লেট, রিং কফ হবে'
               }
             ],
             discount: 0,
@@ -381,6 +394,9 @@
         if (String(merged.shop.address || '').includes('সৈয়দ আহমেদ আলী প্লাজা')) {
           merged.shop.phones = '01787265892';
         }
+        if (!merged.shop.memoNotice || !String(merged.shop.memoNotice).includes('অর্ডার ও ডেলিভারির সময় মাপ ও ডিজাইন')) {
+          merged.shop.memoNotice = DEFAULT_MEMO_NOTICE;
+        }
         // পুরনো ভুল টেইলার্স আইটেম তালিকা থাকলে স্বয়ংক্রিয়ভাবে নতুন নির্ভুল ২০টি নাম সেট করা হবে
         if (merged.garments && merged.garments.some((g) => String(g.name || '').includes('মাহফিল') || String(g.name || '').includes('কাস্টমার কাবলি') || String(g.name || '').includes('এক ছাট'))) {
           merged.garments = JSON.parse(JSON.stringify(DEFAULT_GARMENTS));
@@ -436,12 +452,10 @@
         safeSetItem(STORAGE_KEY, JSON.stringify(stateToSave));
       } catch (err) {}
       if (cloudDb && !isApplyingCloudUpdate) {
-        // যদি নির্দিষ্ট কোনো অর্ডার আপডেট হয়, তবে শুধু সেই অর্ডারটিই আলাদা ডকুমেন্টে সেভ হবে
         if (changedOrderId) {
           const targetOrd = (state.orders || []).find((o) => o.id === changedOrderId);
           if (targetOrd) syncSingleOrderToCloud(targetOrd);
         }
-        // main_state ডকুমেন্ট থেকে orders বাদ রাখা হয়েছে, যাতে এটি কখনোই 1MB সীমায় না পৌঁছায়
         const cloudPayload = {
           shop: state.shop,
           auth: {
@@ -482,7 +496,6 @@
         }
         cloudDb = firebase.firestore();
 
-        // ১) মূল সেটিংস, কাস্টমার, স্টক ও লগ লাইভ সিঙ্ক
         cloudDb.collection('alkarim_erp_store').doc('main_state').onSnapshot((docSnap) => {
           cloudSyncStatus = 'LIVE';
           if (docSnap.exists) {
@@ -498,6 +511,9 @@
                   state.shop.nameBn = 'আল কারিম পাঞ্জাবি টেইলার্স অ্যান্ড ফেব্রিক্স';
                 }
                 if (!state.shop.phones) state.shop.phones = '01787265892';
+                if (!state.shop.memoNotice || !String(state.shop.memoNotice).includes('অর্ডার ও ডেলিভারির সময় মাপ ও ডিজাইন')) {
+                  state.shop.memoNotice = DEFAULT_MEMO_NOTICE;
+                }
               }
               if (remote.auth) {
                 if (Array.isArray(remote.auth.masterAdmins)) state.auth.masterAdmins = remote.auth.masterAdmins;
@@ -518,7 +534,6 @@
                 const hasNewProducts = remote.inventory.some((i) => i.category === 'Product' && String(i.name || '').includes('স্নাপ বাটন'));
                 state.inventory = (hasNewFabrics && hasNewProducts) ? remote.inventory : JSON.parse(JSON.stringify(DEFAULT_INVENTORY));
               }
-              // পুরনো main_state এ অর্ডার থাকলে প্রথমবার সেগুলো আলাদা কালেকশনে অটো-মাইগ্রেট করা হবে
               if (Array.isArray(remote.orders) && remote.orders.length && !remote.ordersMigratedV2) {
                 state.orders = remote.orders;
                 migrateLegacyOrdersToCollection();
@@ -545,7 +560,6 @@
           renderApp();
         });
 
-        // ২) প্রতিটি অর্ডার আলাদা ডকুমেন্ট থেকে লাইভ সিঙ্ক (alkarim_erp_orders)
         cloudDb.collection('alkarim_erp_orders').onSnapshot((querySnap) => {
           cloudSyncStatus = 'LIVE';
           const remoteOrders = [];
@@ -663,6 +677,7 @@
 
     function calculateFinancials(ordersList) {
       let tailorGross = 0, karigorCost = 0, retailGross = 0, retailCost = 0;
+      let tailorDiscount = 0, retailDiscount = 0;
       let totalCollected = 0, totalDue = 0;
       const orderBreakdown = [];
 
@@ -685,6 +700,20 @@
         const paid = Number(ord.paidAmount || 0);
         const due = Math.max(0, netTotal - paid);
 
+        // ৭০% টেইলার্স মজুরি থেকে এবং ৩০% ফেব্রিক্স/প্রোডাক্ট থেকে ডিসকাউন্ট বণ্টন
+        if (disc > 0) {
+          if (subTailor > 0 && subRetail > 0) {
+            const tDisc = Math.round(disc * 0.7);
+            const rDisc = disc - tDisc;
+            tailorDiscount += tDisc;
+            retailDiscount += rDisc;
+          } else if (subTailor > 0) {
+            tailorDiscount += disc;
+          } else if (subRetail > 0) {
+            retailDiscount += disc;
+          }
+        }
+
         tailorGross += subTailor;
         karigorCost += subKarigor;
         retailGross += subRetail;
@@ -695,9 +724,9 @@
         orderBreakdown.push({ id: ord.id, subTailor, subRetail, netTotal, paid, due });
       });
 
-      const tailorNetProfit = tailorGross - karigorCost;
-      const retailGrossProfit = retailGross - retailCost;
-      return { tailorGross, karigorCost, tailorNetProfit, retailGross, retailCost, retailGrossProfit, totalCollected, totalDue, orderBreakdown };
+      const tailorNetProfit = tailorGross - karigorCost - tailorDiscount;
+      const retailGrossProfit = retailGross - retailCost - retailDiscount;
+      return { tailorGross, karigorCost, tailorDiscount, tailorNetProfit, retailGross, retailCost, retailDiscount, retailGrossProfit, totalCollected, totalDue, orderBreakdown };
     }
 
     function buildWhatsAppOrderUrl(ord, mode = 'ORDER') {
@@ -718,6 +747,7 @@
     }
 
     function dispatchAutomatedWhatsApp(ord, mode = 'READY') {
+      if (!ord) return;
       const waUrl = buildWhatsAppOrderUrl(ord, mode);
       if (!waUrl) return;
       const cfg = state.whatsappApi || {};
@@ -1056,7 +1086,6 @@
       today.setHours(0, 0, 0, 0);
       const q = normalizeSearchText(cuttingSearch);
 
-      // প্রতিটি অর্ডারের ভেতর থাকা টেইলার্স আইটেমগুলোকে ডেলিভারি ডেট অনুযায়ী সাজানো
       const flatItems = [];
       (state.orders || []).forEach((ord) => {
         if (ord.status === 'Delivered') return;
@@ -1094,7 +1123,6 @@
         return true;
       });
 
-      // সবার আগে যেটার ডেলিভারি ডেট, সেটি সবার উপরে দেখাবে
       filtered.sort((a, b) => {
         if (a.isCut !== b.isCut) return a.isCut ? 1 : -1;
         return a.delivStr.localeCompare(b.delivStr);
@@ -1982,7 +2010,6 @@
           const oldOrd = state.orders[idx];
           const oldBd = calculateFinancials([oldOrd]).orderBreakdown[0];
 
-          // পুরনো আইটেমের স্টক ফেরত দিয়ে নতুন আইটেমের স্টক বাদ দেওয়া
           (oldOrd.items || []).forEach((it) => {
             if (it.type !== 'tailor') {
               const inv = state.inventory.find((x) => x.id === it.refId);
@@ -1996,7 +2023,6 @@
             }
           });
 
-          // পুরনো ও নতুন বকেয়া সমন্বয়
           const oldCust = state.customers.find((c) => c.phone === oldOrd.customerPhone);
           if (oldCust) oldCust.due = Math.max(0, Number(oldCust.due || 0) - Number(oldBd.due || 0));
           const newCust = state.customers.find((c) => c.phone === phone);
@@ -2025,8 +2051,8 @@
           cartItems = [];
           persistState(savedId);
           showToast('অর্ডার সফলভাবে আপডেট হয়েছে!', 'success');
-          printOrderMemo(savedId);
           navigateToTab('orders');
+          printOrderMemo(savedId);
           return;
         }
       }
@@ -2073,8 +2099,8 @@
       cartItems = [];
       persistState(newId);
       showToast(`মেমো #${serial} সফলভাবে সেভ হয়েছে!`, 'success');
-      printOrderMemo(newId);
       navigateToTab('orders');
+      printOrderMemo(newId);
     }
 
     // ==========================================
@@ -2111,6 +2137,71 @@
       let tagCounter = 2630 + (state.orders.indexOf(ord) * 10);
       const noticeLines = String(state.shop.memoNotice || '').split('\n').filter(Boolean);
 
+      const renderTagCardHtml = (item) => {
+        const qty = Math.max(1, Number(item.qty || 1));
+        const smallTagsHtml = Array.from({ length: qty }).map((_, qIdx) => {
+          tagCounter += 1;
+          const formattedCode = Number(tagCounter).toLocaleString('en-US');
+          return `
+            <div style="width: 175px; flex: 0 0 175px; box-sizing: border-box; border: 1.5px solid #94a3b8; background: #f1f5f9; border-radius: 4px; padding: 5px 7px; font-size: 10.5px; line-height: 1.35;">
+              <div style="font-weight: 800; color: #0f172a;">${ord.customerName}</div>
+              <div style="display: flex; justify-content: space-between; font-weight: 800;">
+                <span>Serial: ${serialNum}</span>
+                <span>Code: ${formattedCode}${qty > 1 ? ` (${qIdx + 1}/${qty})` : ''}</span>
+              </div>
+              <div style="font-weight: 800; color: #0f172a;">${toEnNum(ord.customerPhone)}</div>
+              ${item.tagNote ? `<div style="margin-top: 2px; padding: 1px 5px; background: #fef3c7; border: 1px solid #f59e0b; border-radius: 3px; font-weight: 800; color: #78350f;">🏷️ ${item.tagNote}</div>` : ''}
+            </div>
+          `;
+        }).join('');
+
+        const measEntries = Object.entries(item.measurements || {}).filter(([, v]) => v);
+
+        return `
+          <div class="print-keep-together" style="border: 1.5px solid #94a3b8; border-radius: 6px; padding: 8px; background: #fff; break-inside: avoid;">
+            <div style="display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 7px;">
+              ${smallTagsHtml}
+            </div>
+
+            <div style="display: flex; justify-content: space-between; border: 1px solid #94a3b8; padding: 3.5px 6px; font-size: 10.5px; font-weight: 800; background: #f8fafc; margin-bottom: 5px;">
+              <span>${item.name}</span>
+              <span>Serial: ${serialNum}</span>
+              <span>Delivery: ${toEnNum(formatDateNice(ord.deliveryDate))}</span>
+              <span>Qty: ${toEnNum(qty)}</span>
+            </div>
+
+            ${item.designNotes ? `
+              <div style="border: 1px solid #94a3b8; padding: 3.5px 6px; font-size: 10.5px; font-weight: 700; margin-bottom: 6px;">
+                ${item.name} ডিজাইন: ${item.designNotes}
+              </div>
+            ` : ''}
+
+            <div style="font-size: 11.5px; font-weight: 800; margin-bottom: 6px;">
+              Karigor Fee: ${formatTkEn(item.karigorFee || 0)}
+            </div>
+
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 11px;">
+              ${measEntries.map(([k, v], mIdx) => `
+                <div style="display: inline-flex; align-items: center; gap: 4px;">
+                  <div style="text-align: center; padding: 0 3px;">
+                    <div style="font-size: 10px; font-weight: 700; color: #334155;">${k}</div>
+                    <div style="font-weight: 800; font-size: 11.5px; color: #0f172a;">${toEnNum(v)}</div>
+                  </div>
+                  ${mIdx < measEntries.length - 1 ? `<span style="color: #475569; font-weight: 400; font-size: 18px; transform: rotate(18deg); display: inline-block;">/</span>` : ''}
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      };
+
+      // ৬ + ৮ + ৮ নিয়মে পেজ ভাগ করা (১ম পেজে হেডার + সর্বোচ্চ ৬টি, পরবর্তী প্রতিটি পেজে সর্বোচ্চ ৮টি)
+      const firstPageItems = tailorItems.slice(0, 6);
+      const extraPages = [];
+      for (let i = 6; i < tailorItems.length; i += 8) {
+        extraPages.push(tailorItems.slice(i, i + 8));
+      }
+
       const memoHeaderHtml = state.shop?.memoBannerImage
         ? `<div style="margin-bottom: 6px; width: 100%; text-align: center; overflow: hidden;">
              <img src="${state.shop.memoBannerImage}" alt="Memo Header" style="width: 100%; height: auto; max-height: 36mm; object-fit: contain; display: block; margin: 0 auto;" />
@@ -2130,53 +2221,53 @@
         <div style="width: 210mm; min-height: 285mm; margin: 0 auto; padding: 7mm; background: #fff; color: #000; font-family: 'Hind Siliguri', 'Inter', sans-serif; box-sizing: border-box;">
           ${memoHeaderHtml}
 
-          <div style="border: 1.5px solid #334155; border-radius: 6px; padding: 7px; background: #fff;">
-            <div style="display: grid; grid-template-columns: 34% 42% 24%; gap: 7px; align-items: start; font-size: 11px;">
-              <div>
-                <table style="width: 100%; border-collapse: collapse; margin-bottom: 6px;">
-                  <tr><td style="border: 1px solid #64748b; padding: 3px 5px; font-weight: 700;">Name:</td><td style="border: 1px solid #64748b; padding: 3px 5px; font-weight: 800;">${ord.customerName}</td></tr>
-                  <tr><td style="border: 1px solid #64748b; padding: 3px 5px; font-weight: 700;">Order Serial:</td><td style="border: 1px solid #64748b; padding: 3px 5px; font-weight: 800;">${serialNum}</td></tr>
-                  <tr><td style="border: 1px solid #64748b; padding: 3px 5px; font-weight: 700;">Order Date:</td><td style="border: 1px solid #64748b; padding: 3px 5px; font-weight: 700;">${toEnNum(formatDateNice(ord.orderDate))}</td></tr>
-                  <tr><td style="border: 1px solid #64748b; padding: 3px 5px; font-weight: 700;">Delivery Date:</td><td style="border: 1px solid #64748b; padding: 3px 5px; font-weight: 800;">${toEnNum(formatDateNice(ord.deliveryDate))}</td></tr>
-                  <tr><td style="border: 1px solid #64748b; padding: 3px 5px; font-weight: 700;">Mobile No:</td><td style="border: 1px solid #64748b; padding: 3px 5px; font-weight: 800;">${toEnNum(ord.customerPhone)}</td></tr>
+          <div style="border: 1.5px solid #334155; border-radius: 6px; padding: 7px; background: #fff; box-sizing: border-box; overflow: hidden;">
+            <div style="display: grid; grid-template-columns: 34fr 40fr 26fr; gap: 6px; align-items: start; font-size: 10.5px; width: 100%; box-sizing: border-box;">
+              <div style="min-width: 0;">
+                <table style="width: 100%; border-collapse: collapse; margin-bottom: 6px; table-layout: fixed;">
+                  <tr><td style="border: 1px solid #64748b; padding: 3px 4px; font-weight: 700; width: 42%;">Name:</td><td style="border: 1px solid #64748b; padding: 3px 4px; font-weight: 800; word-break: break-word;">${ord.customerName}</td></tr>
+                  <tr><td style="border: 1px solid #64748b; padding: 3px 4px; font-weight: 700;">Order Serial:</td><td style="border: 1px solid #64748b; padding: 3px 4px; font-weight: 800;">${serialNum}</td></tr>
+                  <tr><td style="border: 1px solid #64748b; padding: 3px 4px; font-weight: 700;">Order Date:</td><td style="border: 1px solid #64748b; padding: 3px 4px; font-weight: 700;">${toEnNum(formatDateNice(ord.orderDate))}</td></tr>
+                  <tr><td style="border: 1px solid #64748b; padding: 3px 4px; font-weight: 700;">Delivery Date:</td><td style="border: 1px solid #64748b; padding: 3px 4px; font-weight: 800;">${toEnNum(formatDateNice(ord.deliveryDate))}</td></tr>
+                  <tr><td style="border: 1px solid #64748b; padding: 3px 4px; font-weight: 700;">Mobile No:</td><td style="border: 1px solid #64748b; padding: 3px 4px; font-weight: 800;">${toEnNum(ord.customerPhone)}</td></tr>
                 </table>
-                <div style="font-size: 10px; line-height: 1.38; font-weight: 700; color: #0f172a; padding: 2px 3px;">
+                <div style="font-size: 9.5px; line-height: 1.38; font-weight: 700; color: #0f172a; padding: 2px 3px;">
                   ${noticeLines.map((ln) => `<div>${ln}</div>`).join('')}
                 </div>
               </div>
 
-              <div>
+              <div style="min-width: 0;">
                 <table style="width: 100%; border-collapse: collapse;">
                   <thead>
                     <tr style="background: #f1f5f9;">
-                      <th style="border: 1px solid #64748b; padding: 4px 5px; text-align: left;">Description</th>
-                      <th style="border: 1px solid #64748b; padding: 4px 5px; text-align: center;">Qty</th>
-                      <th style="border: 1px solid #64748b; padding: 4px 5px; text-align: right;">Rate</th>
-                      <th style="border: 1px solid #64748b; padding: 4px 5px; text-align: right;">Total</th>
+                      <th style="border: 1px solid #64748b; padding: 4px 4px; text-align: left;">Description</th>
+                      <th style="border: 1px solid #64748b; padding: 4px 3px; text-align: center; width: 34px;">Qty</th>
+                      <th style="border: 1px solid #64748b; padding: 4px 4px; text-align: right; width: 52px;">Rate</th>
+                      <th style="border: 1px solid #64748b; padding: 4px 4px; text-align: right; width: 58px;">Total</th>
                     </tr>
                   </thead>
                   <tbody>
                     ${(ord.items || []).map((it) => `
                       <tr>
-                        <td style="border: 1px solid #64748b; padding: 4px 5px; font-weight: 700;">${it.name}</td>
-                        <td style="border: 1px solid #64748b; padding: 4px 5px; text-align: center; font-weight: 700;">x${toEnNum(it.qty)}</td>
-                        <td style="border: 1px solid #64748b; padding: 4px 5px; text-align: right; font-weight: 700;">${formatTkEn(it.price)}</td>
-                        <td style="border: 1px solid #64748b; padding: 4px 5px; text-align: right; font-weight: 800;">${formatTkEn(Number(it.price || 0) * Number(it.qty || 1))}</td>
+                        <td style="border: 1px solid #64748b; padding: 4px 4px; font-weight: 700; word-break: break-word;">${it.name}</td>
+                        <td style="border: 1px solid #64748b; padding: 4px 3px; text-align: center; font-weight: 700; white-space: nowrap;">x${toEnNum(it.qty)}</td>
+                        <td style="border: 1px solid #64748b; padding: 4px 4px; text-align: right; font-weight: 700; white-space: nowrap;">${formatTkEn(it.price)}</td>
+                        <td style="border: 1px solid #64748b; padding: 4px 4px; text-align: right; font-weight: 800; white-space: nowrap;">${formatTkEn(Number(it.price || 0) * Number(it.qty || 1))}</td>
                       </tr>
                     `).join('')}
                   </tbody>
                 </table>
               </div>
 
-              <div>
+              <div style="min-width: 0;">
                 <table style="width: 100%; border-collapse: collapse;">
-                  <tr><td style="border: 1px solid #64748b; padding: 3px 5px; font-weight: 700;">Total</td><td style="border: 1px solid #64748b; padding: 3px 5px; text-align: right; font-weight: 800;">${formatTkEn(subTotal)}</td></tr>
-                  ${Number(ord.discount || 0) > 0 ? `<tr><td style="border: 1px solid #64748b; padding: 3px 5px; font-weight: 700;">Discount</td><td style="border: 1px solid #64748b; padding: 3px 5px; text-align: right; font-weight: 700;">${formatTkEn(ord.discount)}</td></tr>` : ''}
-                  <tr><td style="border: 1px solid #64748b; padding: 3px 5px; font-weight: 700;">Previous Due</td><td style="border: 1px solid #64748b; padding: 3px 5px; text-align: right; font-weight: 700;">${formatTkEn(prevDue)}</td></tr>
-                  <tr><td style="border: 1px solid #64748b; padding: 3px 5px; font-weight: 700;">Payable Total</td><td style="border: 1px solid #64748b; padding: 3px 5px; text-align: right; font-weight: 800;">${formatTkEn(payableTotal)}</td></tr>
-                  <tr><td style="border: 1px solid #64748b; padding: 3px 5px; font-weight: 700;">Paid</td><td style="border: 1px solid #64748b; padding: 3px 5px; text-align: right; font-weight: 800;">${formatTkEn(ord.paidAmount)}</td></tr>
-                  <tr><td style="border: 1px solid #64748b; padding: 3px 5px; font-weight: 700;">Total Due</td><td style="border: 1px solid #64748b; padding: 3px 5px; text-align: right; font-weight: 800;">${formatTkEn(totalDue)}</td></tr>
-                  <tr><td style="border: 1px solid #64748b; padding: 3px 5px; font-weight: 700;">Due</td><td style="border: 1px solid #64748b; padding: 3px 5px; text-align: right; font-weight: 800;">${formatTkEn(bd.due)}</td></tr>
+                  <tr><td style="border: 1px solid #64748b; padding: 3px 4px; font-weight: 700;">Total</td><td style="border: 1px solid #64748b; padding: 3px 4px; text-align: right; font-weight: 800; white-space: nowrap;">${formatTkEn(subTotal)}</td></tr>
+                  ${Number(ord.discount || 0) > 0 ? `<tr><td style="border: 1px solid #64748b; padding: 3px 4px; font-weight: 700;">Discount</td><td style="border: 1px solid #64748b; padding: 3px 4px; text-align: right; font-weight: 700; white-space: nowrap;">${formatTkEn(ord.discount)}</td></tr>` : ''}
+                  <tr><td style="border: 1px solid #64748b; padding: 3px 4px; font-weight: 700;">Previous Due</td><td style="border: 1px solid #64748b; padding: 3px 4px; text-align: right; font-weight: 700; white-space: nowrap;">${formatTkEn(prevDue)}</td></tr>
+                  <tr><td style="border: 1px solid #64748b; padding: 3px 4px; font-weight: 700;">Payable Total</td><td style="border: 1px solid #64748b; padding: 3px 4px; text-align: right; font-weight: 800; white-space: nowrap;">${formatTkEn(payableTotal)}</td></tr>
+                  <tr><td style="border: 1px solid #64748b; padding: 3px 4px; font-weight: 700;">Paid</td><td style="border: 1px solid #64748b; padding: 3px 4px; text-align: right; font-weight: 800; white-space: nowrap;">${formatTkEn(ord.paidAmount)}</td></tr>
+                  <tr><td style="border: 1px solid #64748b; padding: 3px 4px; font-weight: 700;">Total Due</td><td style="border: 1px solid #64748b; padding: 3px 4px; text-align: right; font-weight: 800; white-space: nowrap;">${formatTkEn(totalDue)}</td></tr>
+                  <tr><td style="border: 1px solid #64748b; padding: 3px 4px; font-weight: 700;">Due</td><td style="border: 1px solid #64748b; padding: 3px 4px; text-align: right; font-weight: 800; white-space: nowrap;">${formatTkEn(bd.due)}</td></tr>
                 </table>
                 <div style="margin-top: 22px; text-align: center;">
                   <div style="border-top: 1px dashed #334155; padding-top: 3px; font-size: 10px; font-weight: 700;">Authority Signature</div>
@@ -2192,65 +2283,21 @@
           <div style="margin: 8px 0; border-top: 2px dashed #475569;"></div>
 
           <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;">
-            ${tailorItems.map((item) => {
-              const qty = Math.max(1, Number(item.qty || 1));
-              const smallTagsHtml = Array.from({ length: qty }).map((_, qIdx) => {
-                tagCounter += 1;
-                const formattedCode = Number(tagCounter).toLocaleString('en-US');
-                return `
-                  <div style="width: 175px; flex: 0 0 175px; box-sizing: border-box; border: 1.5px solid #94a3b8; background: #f1f5f9; border-radius: 4px; padding: 5px 7px; font-size: 10.5px; line-height: 1.35;">
-                    <div style="font-weight: 800; color: #0f172a;">${ord.customerName}</div>
-                    <div style="display: flex; justify-content: space-between; font-weight: 800;">
-                      <span>Serial: ${serialNum}</span>
-                      <span>Code: ${formattedCode}${qty > 1 ? ` (${qIdx + 1}/${qty})` : ''}</span>
-                    </div>
-                    <div style="font-weight: 800; color: #0f172a;">${toEnNum(ord.customerPhone)}</div>
-                    ${item.tagNote ? `<div style="margin-top: 2px; padding: 1px 5px; background: #fef3c7; border: 1px solid #f59e0b; border-radius: 3px; font-weight: 800; color: #78350f;">🏷️ ${item.tagNote}</div>` : ''}
-                  </div>
-                `;
-              }).join('');
-
-              const measEntries = Object.entries(item.measurements || {}).filter(([, v]) => v);
-
-              return `
-                <div style="border: 1.5px solid #94a3b8; border-radius: 6px; padding: 8px; background: #fff; break-inside: avoid;">
-                  <div style="display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 7px;">
-                    ${smallTagsHtml}
-                  </div>
-
-                  <div style="display: flex; justify-content: space-between; border: 1px solid #94a3b8; padding: 3.5px 6px; font-size: 10.5px; font-weight: 800; background: #f8fafc; margin-bottom: 5px;">
-                    <span>${item.name}</span>
-                    <span>Serial: ${serialNum}</span>
-                    <span>Delivery: ${toEnNum(formatDateNice(ord.deliveryDate))}</span>
-                    <span>Qty: ${toEnNum(qty)}</span>
-                  </div>
-
-                  ${item.designNotes ? `
-                    <div style="border: 1px solid #94a3b8; padding: 3.5px 6px; font-size: 10.5px; font-weight: 700; margin-bottom: 6px;">
-                      ${item.name} ডিজাইন: ${item.designNotes}
-                    </div>
-                  ` : ''}
-
-                  <div style="font-size: 11.5px; font-weight: 800; margin-bottom: 6px;">
-                    Karigor Fee: ${formatTkEn(item.karigorFee || 0)}
-                  </div>
-
-                  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 11px;">
-                    ${measEntries.map(([k, v], mIdx) => `
-                      <div style="display: inline-flex; align-items: center; gap: 4px;">
-                        <div style="text-align: center; padding: 0 3px;">
-                          <div style="font-size: 10px; font-weight: 700; color: #334155;">${k}</div>
-                          <div style="font-weight: 800; font-size: 11.5px; color: #0f172a;">${toEnNum(v)}</div>
-                        </div>
-                        ${mIdx < measEntries.length - 1 ? `<span style="color: #475569; font-weight: 400; font-size: 18px; transform: rotate(18deg); display: inline-block;">/</span>` : ''}
-                      </div>
-                    `).join('')}
-                  </div>
-                </div>
-              `;
-            }).join('')}
+            ${firstPageItems.map((item) => renderTagCardHtml(item)).join('')}
           </div>
         </div>
+
+        ${extraPages.map((pageItems, pIdx) => `
+          <div class="print-page-break" style="width: 210mm; min-height: 285mm; margin: 10px auto 0; padding: 7mm; background: #fff; color: #000; font-family: 'Hind Siliguri', 'Inter', sans-serif; box-sizing: border-box;">
+            <div style="font-size: 10px; font-weight: 700; color: #64748b; margin-bottom: 6px; display: flex; justify-content: space-between;">
+              <span>Serial: ${serialNum} — ${ord.customerName}</span>
+              <span>পৃষ্ঠা ${toBnNum(pIdx + 2)} / ${toBnNum(extraPages.length + 1)}</span>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;">
+              ${pageItems.map((item) => renderTagCardHtml(item)).join('')}
+            </div>
+          </div>
+        `).join('')}
       `;
 
       printArea.innerHTML = sheetHtml;
@@ -2258,8 +2305,8 @@
       const modalHtml = `
         <div class="px-4 py-3 border-b royal-gradient text-white flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 class="text-sm font-extrabold text-amber-300">🖨️ মেমো ও ট্যাগ প্রিন্ট প্রিভিউ — #${serialNum}</h3>
-            <p class="text-[11px] text-emerald-200">${ord.customerName} (${ord.customerPhone})</p>
+            <h3 class="text-sm font-extrabold text-amber-300">🖨️ মেমো ও ট্যাগ প্রিন্ট প্রিভিউ — #${serialNum} (${toBnNum(extraPages.length + 1)} পৃষ্ঠা)</h3>
+            <p class="text-[11px] text-emerald-200">${ord.customerName} (${ord.customerPhone}) • মোট পোশাক: ${toBnNum(tailorItems.length)} টি</p>
           </div>
           <div class="flex items-center gap-2">
             <button type="button" onclick="triggerDirectPrintFromPreview()" class="px-4 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold cursor-pointer">🖨️ এখনই প্রিন্ট / PDF সেভ</button>
@@ -2271,6 +2318,38 @@
         </div>
       `;
       openModal(modalHtml, 'max-w-4xl');
+    }
+
+    function printActiveReport() {
+      const container = document.getElementById('report-printable-body');
+      const printArea = document.getElementById('print-area');
+      if (!container || !printArea) {
+        window.print();
+        return;
+      }
+      const periodLabel = (!reportFromDate && !reportToDate)
+        ? 'সর্বমোট (All Time)'
+        : `${formatDateNice(reportFromDate)} — ${formatDateNice(reportToDate)}`;
+      printArea.innerHTML = `
+        <div style="width: 210mm; margin: 0 auto; padding: 10mm; font-family: 'Hind Siliguri', 'Inter', sans-serif; color: #0f172a; background: #fff; box-sizing: border-box;">
+          <div style="border-bottom: 2px solid #064e3b; padding-bottom: 6px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: flex-end;">
+            <div>
+              <div style="font-size: 18px; font-weight: 800; color: #064e3b;">${state.shop.nameBn}</div>
+              <div style="font-size: 11px; color: #475569; font-weight: 600;">${state.shop.address} • মোবাইলঃ ${state.shop.phones}</div>
+            </div>
+            <div style="text-align: right; font-size: 11px; font-weight: 700; color: #334155;">
+              <div>সময়কাল: ${periodLabel}</div>
+              <div>প্রিন্ট: ${new Date().toLocaleDateString('bn-BD')}</div>
+            </div>
+          </div>
+          ${container.innerHTML}
+        </div>
+      `;
+      printArea.classList.remove('hidden');
+      setTimeout(() => {
+        window.print();
+        printArea.classList.add('hidden');
+      }, 120);
     }
 
     // ==========================================
@@ -2398,7 +2477,6 @@
       if (!item) return;
       const isSew = stage === 'SEWING';
 
-      // কঠোর রোল-ভিত্তিক সিকিউরিটি চেক (Zero Cheat System)
       if (isSew && !isMasterAdmin() && !isKarigorAdmin()) {
         showToast('⛔ শুধুমাত্র সেলাই কারিগর (বা মাস্টার) সুইং ডান দিতে পারবেন!', 'warn');
         return;
@@ -2416,7 +2494,6 @@
       const fee = isSew ? Number(item.karigorFee || 0) : Number(item.completeFee || 30);
       const totalWage = fee * Number(item.qty || 1);
 
-      // কারিগর বা ফিনিশিং ম্যান লগইন থাকলে কোনো নামের তালিকা আসবে না — সরাসরি নিজের নামে লক!
       if (isWorkerRole()) {
         const myName = state.auth?.activeUserName || 'কর্মী';
         const html = `
@@ -2531,6 +2608,173 @@
       closeModal();
       showToast(`${isSew ? '🪡 সুইং ডান' : '✨ কমপ্লিট ডান'}! ${krg.name}-এর হিসাবে ${formatTk(amount)} জমা হয়েছে।`, 'success');
       renderApp();
+    }
+
+    // ==========================================
+    // 6C. INVENTORY (FABRICS & PRODUCTS) + STOCK LEDGER
+    // ==========================================
+    function renderInventory(category) {
+      if (!isMasterAdmin()) return `<div class="p-6 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-extrabold text-center">⛔ শুধুমাত্র মাস্টার অ্যাডমিন ইনভেন্টরি পরিচালনা করতে পারবেন।</div>`;
+      const isFabric = category === 'Fabrics';
+      const q = normalizeSearchText(invSearchTerm);
+      const list = (state.inventory || []).filter((i) => i.category === category && (!q || normalizeSearchText(i.name).includes(q) || normalizeSearchText(i.id).includes(q)));
+
+      return `
+        <div class="space-y-4">
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-extrabold text-slate-900">${isFabric ? '🧵 গজ কাপড় (Fabrics)' : '🧢 প্রোডাক্ট (Ready Items)'} (${toBnNum(list.length)} টি)</h2>
+              <p class="text-xs text-slate-500">নতুন আইটেম যোগ করুন অথবা দাম ও স্টক এডিট করুন</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="text" value="${escapeHtmlAttr(invSearchTerm)}" oninput="invSearchTerm=this.value; renderApp();" placeholder="নাম বা কোড খুঁজুন..." class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold outline-none focus:border-emerald-600" />
+              <button type="button" onclick="openAddEditInventoryModal('${category}', '')" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold cursor-pointer">+ নতুন ${isFabric ? 'কাপড়' : 'প্রোডাক্ট'} যোগ</button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead>
+                  <tr class="bg-slate-50 border-b font-extrabold text-slate-600">
+                    <th class="p-3">কোড ও নাম</th>
+                    <th class="p-3 text-center">স্টক</th>
+                    <th class="p-3 text-right">ক্রয়মূল্য</th>
+                    <th class="p-3 text-right">বিক্রয়মূল্য</th>
+                    <th class="p-3 text-right">অ্যাকশন</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${list.length === 0 ? `<tr><td colspan="5" class="p-8 text-center text-slate-400 font-semibold">কোনো আইটেম পাওয়া যায়নি।</td></tr>` : list.map((it) => `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="p-3">
+                        <div class="font-extrabold text-slate-900">${it.name}</div>
+                        <div class="text-[10px] text-slate-500 font-bold">${it.id} • একক: ${it.unit}</div>
+                      </td>
+                      <td class="p-3 text-center">
+                        <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold ${Number(it.stock || 0) <= 5 ? 'bg-rose-100 text-rose-700' : 'bg-emerald-50 text-emerald-900'}">${toBnNum(it.stock)} ${it.unit}</span>
+                      </td>
+                      <td class="p-3 text-right font-bold text-slate-600">${formatTk(it.costPrice)}</td>
+                      <td class="p-3 text-right font-extrabold text-emerald-800">${formatTk(it.sellPrice)}</td>
+                      <td class="p-3 text-right">
+                        <div class="inline-flex gap-1.5">
+                          <button type="button" onclick="openAddEditInventoryModal('${category}', '${it.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-amber-300 font-bold cursor-pointer">✏️ এডিট</button>
+                          <button type="button" onclick="deleteInventoryItem('${it.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 font-bold cursor-pointer">✕</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openAddEditInventoryModal(category, itemId = '') {
+      if (!requireMasterGuard('ইনভেন্টরি এডিট')) return;
+      const existing = itemId ? state.inventory.find((x) => x.id === itemId) : null;
+      const isFabric = category === 'Fabrics';
+      const html = `
+        <div class="px-5 py-4 border-b royal-gradient text-white flex justify-between items-center">
+          <h3 class="text-sm font-extrabold text-amber-300">${existing ? '✏️ এডিট করুন' : '+ নতুন যোগ করুন'} — ${isFabric ? 'গজ কাপড়' : 'প্রোডাক্ট'}</h3>
+          <button type="button" onclick="closeModal()" class="text-white cursor-pointer">✕</button>
+        </div>
+        <form onsubmit="submitAddEditInventory(event, '${category}', '${itemId}')" class="p-5 space-y-3 text-xs">
+          <div><label class="block font-bold mb-1">আইটেমের নাম *</label><input id="inv-m-name" type="text" required value="${escapeHtmlAttr(existing?.name || '')}" class="w-full px-3 py-2 rounded-xl border font-bold" /></div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block font-bold mb-1">একক</label><input id="inv-m-unit" type="text" required value="${escapeHtmlAttr(existing?.unit || (isFabric ? 'গজ' : 'পিস'))}" class="w-full px-3 py-2 rounded-xl border font-bold" /></div>
+            <div><label class="block font-bold mb-1">বর্তমান স্টক</label><input id="inv-m-stock" type="number" step="0.25" min="0" required value="${existing ? existing.stock : 0}" class="w-full px-3 py-2 rounded-xl border font-extrabold" /></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block font-bold mb-1">ক্রয়মূল্য (৳)</label><input id="inv-m-cost" type="number" min="0" required value="${existing ? existing.costPrice : 0}" class="w-full px-3 py-2 rounded-xl border font-bold" /></div>
+            <div><label class="block font-bold mb-1">বিক্রয়মূল্য (৳)</label><input id="inv-m-sell" type="number" min="0" required value="${existing ? existing.sellPrice : 0}" class="w-full px-3 py-2 rounded-xl border border-emerald-400 font-extrabold" /></div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border font-bold cursor-pointer">বাতিল</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-700 text-white font-extrabold cursor-pointer">✓ সেভ করুন</button>
+          </div>
+        </form>
+      `;
+      openModal(html, 'max-w-md');
+    }
+
+    function submitAddEditInventory(e, category, itemId) {
+      e.preventDefault();
+      if (!requireMasterGuard('ইনভেন্টরি সেভ')) return;
+      const name = (document.getElementById('inv-m-name')?.value || '').trim();
+      const unit = (document.getElementById('inv-m-unit')?.value || '').trim() || (category === 'Fabrics' ? 'গজ' : 'পিস');
+      const stock = Math.max(0, Number(document.getElementById('inv-m-stock')?.value || 0));
+      const costPrice = Math.max(0, Number(document.getElementById('inv-m-cost')?.value || 0));
+      const sellPrice = Math.max(0, Number(document.getElementById('inv-m-sell')?.value || 0));
+      if (!name) return;
+
+      if (itemId) {
+        const idx = state.inventory.findIndex((x) => x.id === itemId);
+        if (idx !== -1) {
+          state.inventory[idx] = { ...state.inventory[idx], name, unit, stock, costPrice, sellPrice };
+        }
+      } else {
+        const prefix = category === 'Fabrics' ? 'FAB' : 'PRD';
+        state.inventory.unshift({ id: `${prefix}-${Date.now().toString().slice(-4)}`, category, name, unit, stock, costPrice, sellPrice });
+      }
+      persistState();
+      closeModal();
+      showToast('ইনভেন্টরি সফলভাবে সেভ হয়েছে!', 'success');
+      renderApp();
+    }
+
+    function deleteInventoryItem(itemId) {
+      if (!requireMasterGuard('আইটেম ডিলিট')) return;
+      state.inventory = state.inventory.filter((x) => x.id !== itemId);
+      persistState();
+      showToast('আইটেম মুছে ফেলা হয়েছে।', 'warn');
+      renderApp();
+    }
+
+    function renderStockLedger() {
+      if (!isMasterAdmin()) return `<div class="p-6 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-extrabold text-center">⛔ শুধুমাত্র মাস্টার অ্যাডমিন স্টক হিসাব দেখতে পারবেন।</div>`;
+      const items = state.inventory || [];
+      const totalCapital = items.reduce((s, i) => s + (Number(i.stock || 0) * Number(i.costPrice || 0)), 0);
+      const totalRetailVal = items.reduce((s, i) => s + (Number(i.stock || 0) * Number(i.sellPrice || 0)), 0);
+      const expectedProfit = totalRetailVal - totalCapital;
+      const lowStockCount = items.filter((i) => Number(i.stock || 0) <= 5).length;
+
+      return `
+        <div class="space-y-4">
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-extrabold text-slate-900">📦 সম্পূর্ণ স্টক হিসাব ও পুঁজি</h2>
+              <p class="text-xs text-slate-500">গজ কাপড় ও প্রোডাক্টের মোট বর্তমান মজুত এবং বিনিয়োগের মূল্য</p>
+            </div>
+            <button type="button" onclick="printActiveReport()" class="px-3.5 py-2 rounded-xl bg-slate-900 text-amber-300 text-xs font-extrabold cursor-pointer">🖨️ রিপোর্ট প্রিন্ট</button>
+          </div>
+          <div id="report-printable-body" class="space-y-4">
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+              <div class="bg-white rounded-2xl p-4 border"><div class="text-slate-500 font-bold">মোট স্টক পুঁজি (Cost)</div><div class="text-xl font-extrabold text-slate-900 mt-1">${formatTk(totalCapital)}</div></div>
+              <div class="bg-emerald-50 rounded-2xl p-4 border border-emerald-200"><div class="text-emerald-800 font-bold">সম্ভাব্য বিক্রয়মূল্য</div><div class="text-xl font-extrabold text-emerald-900 mt-1">${formatTk(totalRetailVal)}</div></div>
+              <div class="bg-blue-50 rounded-2xl p-4 border border-blue-200"><div class="text-blue-800 font-bold">সম্ভাব্য মোট লাভ</div><div class="text-xl font-extrabold text-blue-900 mt-1">${formatTk(expectedProfit)}</div></div>
+              <div class="bg-rose-50 rounded-2xl p-4 border border-rose-200"><div class="text-rose-700 font-bold">স্টক কম (≤ ৫)</div><div class="text-xl font-extrabold text-rose-700 mt-1">${toBnNum(lowStockCount)} টি</div></div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+              <table class="w-full text-left text-xs">
+                <thead><tr class="bg-slate-50 border-b font-extrabold"><th class="p-3">আইটেম</th><th class="p-3">ক্যাটাগরি</th><th class="p-3 text-center">মজুত</th><th class="p-3 text-right">পুঁজি মূল্য</th></tr></thead>
+                <tbody class="divide-y">
+                  ${items.map((i) => `
+                    <tr>
+                      <td class="p-3 font-extrabold text-slate-900">${i.name}</td>
+                      <td class="p-3 font-bold text-slate-500">${i.category}</td>
+                      <td class="p-3 text-center font-extrabold ${Number(i.stock||0)<=5?'text-rose-600':''}">${toBnNum(i.stock)} ${i.unit}</td>
+                      <td class="p-3 text-right font-extrabold text-emerald-800">${formatTk(Number(i.stock||0)*Number(i.costPrice||0))}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
     }
 
     function openProductionDrillModal(stageKey) {
@@ -2758,7 +3002,6 @@
         ? 'সর্বমোট (All Time)'
         : `${formatDateNice(reportFromDate)} — ${formatDateNice(reportToDate)}`;
 
-      // প্রোডাকশন (রমজান স্পেশাল) হিসাব — নির্বাচিত তারিখ অনুযায়ী
       let totalPcs = 0, cutPendingPcs = 0, cutDonePcs = 0, sewingInHandPcs = 0, sewDonePcs = 0, compDonePcs = 0, readyPcs = 0, delivPcs = 0;
       filteredOrders.forEach((o) => {
         (o.items || []).forEach((it) => {
@@ -2785,7 +3028,6 @@
         { id: 'CASHFLOW', icon: '💸', title: 'ক্যাশফ্লো রিপোর্ট', desc: 'নগদ জমা বনাম দৈনিক খরচ' }
       ];
 
-      // যদি HUB এ থাকে তবে স্ক্রিনশটের মতো কার্ড গ্রিড দেখাবে
       if (activeReportCategory === 'HUB') {
         return `
           <div class="space-y-4">
@@ -2819,7 +3061,7 @@
               <button type="button" onclick="activeReportCategory='HUB'; renderApp();" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 font-extrabold cursor-pointer">← সকল রিপোর্টে ফিরুন</button>
               <span class="font-extrabold text-emerald-900">${(hubCards.find((x) => x.id === activeReportCategory) || {}).title || 'রিপোর্ট'}</span>
             </div>
-            <button type="button" onclick="window.print()" class="px-3.5 py-1.5 rounded-xl bg-slate-900 text-amber-300 font-extrabold cursor-pointer">🖨️ প্রিন্ট</button>
+            <button type="button" onclick="printActiveReport()" class="px-3.5 py-1.5 rounded-xl bg-slate-900 text-amber-300 font-extrabold cursor-pointer">🖨️ রিপোর্ট প্রিন্ট</button>
           </div>
 
           <div class="flex flex-wrap items-center gap-1.5">
@@ -2848,11 +3090,11 @@
         </div>
       `;
 
-      // ১. অর্ডার ও প্রোডাকশন (রমজান স্পেশাল — ক্লিকেবল কার্ড)
       if (activeReportCategory === 'PRODUCTION') {
         return `
           <div class="space-y-4">
             ${backHeader}
+            <div id="report-printable-body" class="space-y-4">
             <div class="text-[11px] font-bold text-emerald-800 px-1">💡 যেকোনো কার্ডে ক্লিক করলে শুধু সেই কয় পিসের অর্ডার সিরিয়াল ও মাপের তালিকা খুলে যাবে:</div>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
               <button type="button" onclick="openProductionDrillModal('ALL')" class="bg-white hover:border-emerald-500 rounded-2xl p-4 border-2 border-slate-200 text-left cursor-pointer transition shadow-2xs"><div class="text-slate-500 font-bold">মোট সেলাই অর্ডার</div><div class="text-2xl font-extrabold text-slate-900 mt-1">${toBnNum(totalPcs)} পিস</div><div class="text-[10px] font-extrabold text-emerald-700 mt-1">তালিকা দেখুন →</div></button>
@@ -2864,17 +3106,18 @@
               <button type="button" onclick="openProductionDrillModal('CUT_DONE')" class="bg-white hover:border-emerald-500 rounded-2xl p-4 border border-slate-200 text-left cursor-pointer transition shadow-2xs"><div class="text-slate-600 font-bold">✂️ মোট কাটিং সম্পন্ন</div><div class="text-2xl font-extrabold text-emerald-900 mt-1">${toBnNum(cutDonePcs)} পিস</div><div class="text-[10px] font-extrabold text-emerald-700 mt-1">তালিকা দেখুন →</div></button>
               <div class="bg-white rounded-2xl p-4 border border-slate-200 flex flex-col justify-between"><div class="text-slate-600 font-bold">🚀 দ্রুত কাটিং বোর্ড</div><button type="button" onclick="navigateToTab('cutting')" class="mt-2 w-full py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold cursor-pointer">কাটিং তালিকায় যান →</button></div>
             </div>
+            </div>
           </div>
         `;
       }
 
-      // ২. ডেলিভারি রিপোর্ট
       if (activeReportCategory === 'DELIVERY') {
         const delivList = state.orders.filter((o) => o.status === 'Delivered');
         const pendList = state.orders.filter((o) => o.status !== 'Delivered');
         return `
           <div class="space-y-4">
             ${backHeader}
+            <div id="report-printable-body" class="space-y-4">
             <div class="grid grid-cols-2 gap-3 text-xs">
               <div class="bg-emerald-50 rounded-2xl p-4 border border-emerald-200"><div class="font-bold text-emerald-800">ডেলিভারি সম্পন্ন অর্ডার</div><div class="text-2xl font-extrabold text-emerald-900 mt-1">${toBnNum(delivList.length)} টি</div></div>
               <div class="bg-amber-50 rounded-2xl p-4 border border-amber-200"><div class="font-bold text-amber-900">ডেলিভারি বাকি অর্ডার</div><div class="text-2xl font-extrabold text-amber-950 mt-1">${toBnNum(pendList.length)} টি</div></div>
@@ -2887,60 +3130,18 @@
                 </tbody>
               </table>
             </div>
-          </div>
-        `;
-      }
-
-      // ৩. কারিগরের কাজের রিপোর্ট (সারসংক্ষেপ + প্রমাণ ও সার্চ লগ)
-      if (activeReportCategory === 'KARIGOR') {
-        const logs = (state.workLogs || []).filter((lg) => {
-          const dStr = String(lg.date || '').slice(0, 10);
-          if (reportFromDate && dStr < reportFromDate) return false;
-          if (reportToDate && dStr > reportToDate) return false;
-          return true;
-        });
-        return `
-          <div class="space-y-4">
-            ${backHeader}
-            <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-              <table class="w-full text-left text-xs">
-                <thead><tr class="bg-slate-50 border-b font-extrabold"><th class="p-3">কর্মীর নাম</th><th class="p-3">সুইং পিস</th><th class="p-3">কমপ্লিট পিস</th><th class="p-3 text-right">মোট আয়</th><th class="p-3 text-right">পরিশোধিত</th><th class="p-3 text-right">পাওনা</th></tr></thead>
-                <tbody class="divide-y">
-                  ${(state.karigors || []).map((k) => {
-                    let sP = 0, cP = 0, earn = 0;
-                    logs.forEach((lg) => { if (lg.workerName === k.name) { if (lg.stage === 'SEWING') sP += Number(lg.qty || 1); else cP += Number(lg.qty || 1); earn += Number(lg.amount || 0); } });
-                    const due = Math.max(0, earn - Number(k.paid || 0));
-                    return `<tr><td class="p-3 font-extrabold">${k.name}</td><td class="p-3">${toBnNum(sP)}</td><td class="p-3">${toBnNum(cP)}</td><td class="p-3 text-right font-bold text-emerald-800">${formatTk(earn)}</td><td class="p-3 text-right">${formatTk(k.paid || 0)}</td><td class="p-3 text-right font-extrabold text-rose-600">${formatTk(due)}</td></tr>`;
-                  }).join('')}
-                </tbody>
-              </table>
-            </div>
-            ${buildWorkProofAuditSectionHtml(logs)}
-          </div>
-        `;
-      }
-
-      // ৪. বিক্রয় রিপোর্ট
-      if (activeReportCategory === 'SALES') {
-        return `
-          <div class="space-y-4">
-            ${backHeader}
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-              <div class="bg-white rounded-2xl p-4 border"><div class="text-slate-500 font-bold">টেইলার্স (সেলাই) বিক্রি</div><div class="text-xl font-extrabold text-emerald-900 mt-1">${formatTk(fin.tailorGross)}</div></div>
-              <div class="bg-white rounded-2xl p-4 border"><div class="text-slate-500 font-bold">গজ কাপড় ও প্রোডাক্ট বিক্রি</div><div class="text-xl font-extrabold text-blue-900 mt-1">${formatTk(fin.retailGross)}</div></div>
-              <div class="bg-emerald-50 rounded-2xl p-4 border border-emerald-200"><div class="text-emerald-800 font-bold">সর্বমোট বিক্রি (${periodLabel})</div><div class="text-xl font-extrabold text-emerald-950 mt-1">${formatTk(fin.tailorGross + fin.retailGross)}</div></div>
             </div>
           </div>
         `;
       }
 
-      // ৫. ক্রয়ের রিপোর্ট
       if (activeReportCategory === 'PURCHASE') {
         const pTotal = filteredPurchases.reduce((s, p) => s + Number(p.total || 0), 0);
         const pDue = filteredPurchases.reduce((s, p) => s + Number(p.due || 0), 0);
         return `
           <div class="space-y-4">
             ${backHeader}
+            <div id="report-printable-body" class="space-y-4">
             <div class="grid grid-cols-2 gap-3 text-xs">
               <div class="bg-white rounded-2xl p-4 border"><div class="text-slate-500 font-bold">মোট ক্রয় (${periodLabel})</div><div class="text-xl font-extrabold text-slate-900 mt-1">${formatTk(pTotal)}</div></div>
               <div class="bg-rose-50 rounded-2xl p-4 border border-rose-200"><div class="text-rose-700 font-bold">ক্রয় বাবদ বাকি</div><div class="text-xl font-extrabold text-rose-800 mt-1">${formatTk(pDue)}</div></div>
@@ -2953,20 +3154,20 @@
                 </tbody>
               </table>
             </div>
+            </div>
           </div>
         `;
       }
 
-      // ৬. বকেয়া / পাওনা রিপোর্ট
       if (activeReportCategory === 'DUE') {
         const custDueList = (state.customers || []).filter((c) => Number(c.due || 0) > 0);
         const supDueList = (state.suppliers || []).filter((s) => Number(s.due || 0) > 0);
         const totalCustDue = custDueList.reduce((s, c) => s + Number(c.due || 0), 0);
-        const totalSupDue = supDueList.reduce((s, c) => s + Number(s.due || 0), 0);
+        const totalSupDue = supDueList.reduce((s, s2) => s + Number(s2.due || 0), 0);
         return `
           <div class="space-y-4">
             ${backHeader}
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <div id="report-printable-body" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
               <div class="bg-white rounded-2xl border p-4 space-y-2">
                 <div class="flex justify-between font-extrabold text-sm text-rose-700 border-b pb-2"><span>কাস্টমারদের কাছে পাওনা</span><span>${formatTk(totalCustDue)}</span></div>
                 ${custDueList.length === 0 ? `<div class="text-slate-400 py-4 text-center">কোনো কাস্টমার বকেয়া নেই।</div>` : custDueList.map((c) => `<div class="flex justify-between py-1.5 border-b"><span><b>${c.name}</b> (${c.phone})</span><span class="font-extrabold text-rose-600">${formatTk(c.due)}</span></div>`).join('')}
@@ -2980,13 +3181,12 @@
         `;
       }
 
-      // ৭. ক্যাশফ্লো রিপোর্ট
       if (activeReportCategory === 'CASHFLOW') {
         const netCash = fin.totalCollected - totalExp;
         return `
           <div class="space-y-4">
             ${backHeader}
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div id="report-printable-body" class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               <div class="bg-emerald-50 rounded-2xl p-4 border border-emerald-200"><div class="text-emerald-800 font-bold">নগদ জমা (Cash In)</div><div class="text-2xl font-extrabold text-emerald-900 mt-1">${formatTk(fin.totalCollected)}</div></div>
               <div class="bg-rose-50 rounded-2xl p-4 border border-rose-200"><div class="text-rose-800 font-bold">দৈনিক খরচ (Cash Out)</div><div class="text-2xl font-extrabold text-rose-700 mt-1">${formatTk(totalExp)}</div></div>
               <div class="bg-slate-900 text-amber-300 rounded-2xl p-4"><div class="font-bold">হাতে থাকা নিট নগদ</div><div class="text-2xl font-extrabold mt-1">${formatTk(netCash)}</div></div>
@@ -2995,7 +3195,6 @@
         `;
       }
 
-      // ৮. লাভের রিপোর্ট (আগের সবগুলো হুবহু রাখা হয়েছে)
       const tabLabels = {
         TAILOR: { icon: '✂️', title: 'টেইলার্স মজুরি লাভ', desc: 'শুধুমাত্র সেলাই আয় ও কারিগর মজুরি বাদে নিট লাভ' },
         RETAIL: { icon: '🧵', title: 'ফেব্রিক্স ও প্রোডাক্ট লাভ', desc: 'শুধুমাত্র গজ কাপড় ও পণ্যের লাভ (টেইলার্স ছাড়া)' },
@@ -3036,22 +3235,12 @@
               </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3 max-w-md">
-              <div>
-                <label class="block text-[11px] font-bold text-slate-500 mb-1">শুরুর তারিখ (From)</label>
-                <input type="date" value="${reportFromDate}" onchange="reportFromDate=this.value; reportQuickPreset='CUSTOM'; renderApp();" class="w-full px-3 py-2 rounded-2xl border border-slate-300 font-extrabold text-slate-800 bg-slate-50" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold text-slate-500 mb-1">শেষ তারিখ (To)</label>
-                <input type="date" value="${reportToDate}" onchange="reportToDate=this.value; reportQuickPreset='CUSTOM'; renderApp();" class="w-full px-3 py-2 rounded-2xl border border-slate-300 font-extrabold text-slate-800 bg-slate-50" />
-              </div>
-            </div>
-
             <div class="text-xs font-bold text-slate-600">
               সময়কালঃ <span class="font-extrabold text-slate-900">${periodLabel}</span>
             </div>
           </div>
 
+          <div id="report-printable-body" class="space-y-4">
           ${activeReportSubTab === 'TAILOR' ? `
             <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
               <div class="flex items-center justify-between gap-2">
@@ -3061,6 +3250,7 @@
               <div class="space-y-2.5 text-sm">
                 <div class="flex justify-between items-center text-slate-700"><span>মোট সেলাই অর্ডার আয়ঃ</span><span class="font-extrabold text-slate-900">${formatTk(fin.tailorGross)}</span></div>
                 <div class="flex justify-between items-center text-slate-700"><span>বাদ (-): কারিগর ও মাস্টার মজুরিঃ</span><span class="font-extrabold text-rose-600">- ${formatTk(fin.karigorCost)}</span></div>
+                ${fin.tailorDiscount > 0 ? `<div class="flex justify-between items-center text-slate-700"><span>বাদ (-): ডিসকাউন্ট অংশ (৭০%)ঃ</span><span class="font-extrabold text-amber-700">- ${formatTk(fin.tailorDiscount)}</span></div>` : ''}
               </div>
               <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
                 <span class="text-base font-extrabold text-emerald-950">টেইলার্স সেক্টরের নিট লাভ</span>
@@ -3069,61 +3259,148 @@
             </div>
           ` : ''}
 
-          ${activeReportSubTab === 'RETAIL' ? `
-            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
-              <div class="flex items-center justify-between gap-2">
-                <h3 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2"><span>🧵</span><span>ফেব্রিক্স ও প্রোডাক্ট সেক্টর লাভ</span></h3>
-                <span class="px-3 py-1 rounded-full bg-blue-50 text-blue-800 border border-blue-200 text-[11px] font-extrabold">টেইলার্স ছাড়া</span>
-              </div>
-              <div class="space-y-2.5 text-sm">
-                <div class="flex justify-between items-center text-slate-700"><span>মোট গজ কাপড় ও পণ্য বিক্রিঃ</span><span class="font-extrabold text-slate-900">${formatTk(fin.retailGross)}</span></div>
-                <div class="flex justify-between items-center text-slate-700"><span>বাদ (-): ক্রয়মূল্য (Cost):</span><span class="font-extrabold text-rose-600">- ${formatTk(fin.retailCost)}</span></div>
-                <label class="flex items-center gap-2 text-xs font-bold text-slate-700 pt-1 cursor-pointer">
-                  <input type="checkbox" ${reportDeductExpFromRetail ? 'checked' : ''} onchange="reportDeductExpFromRetail=this.checked; renderApp();" class="accent-emerald-700 w-4 h-4" />
-                  <span>দৈনিক খরচ (${formatTk(totalExp)}) ফেব্রিক্স লাভ থেকে বাদ দিন</span>
-                </label>
-              </div>
-              <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
-                <span class="text-base font-extrabold text-emerald-950">ফেব্রিক্স ও পণ্যের নিট লাভ</span>
-                <span class="text-2xl font-extrabold text-emerald-800">${formatTk(retailNetProfit)}</span>
-              </div>
-            </div>
-          ` : ''}
+          ${activeReportSubTab === 'RETAIL' ? (() => {
+            const soldRetailItems = [];
+            filteredOrders.forEach((o) => {
+              let subTailor = 0, subRetail = 0;
+              (o.items || []).forEach((it) => {
+                const qty = Number(it.qty || 1);
+                const lt = Number(it.price || 0) * qty;
+                if (it.type === 'tailor') subTailor += lt;
+                else subRetail += lt;
+              });
+              const ordDisc = Number(o.discount || 0);
+              let ordRetailDisc = 0;
+              if (ordDisc > 0) {
+                if (subTailor > 0 && subRetail > 0) {
+                  ordRetailDisc = ordDisc - Math.round(ordDisc * 0.7);
+                } else if (subRetail > 0) {
+                  ordRetailDisc = ordDisc;
+                }
+              }
 
-          ${activeReportSubTab === 'PARTNERS' ? `
-            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4 text-xs">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 class="text-base font-extrabold text-slate-900">🤝 ৩ পার্টনারের লভ্যাংশ ও মূলধন বণ্টন</h3>
-                  <p class="text-slate-500">বণ্টনযোগ্য সর্বমোট নিট লাভ: <b class="text-emerald-800">${formatTk(combinedNetProfit)}</b></p>
+              (o.items || []).forEach((it) => {
+                if (it.type === 'tailor') return;
+                const qty = Number(it.qty || 1);
+                const sellTotal = Number(it.price || 0) * qty;
+                const costTotal = Number(it.costPrice || 0) * qty;
+                const itemDisc = Number(it.itemDiscount || 0);
+                const orderDiscShare = (subRetail > 0 && ordRetailDisc > 0) ? Math.round((sellTotal / subRetail) * ordRetailDisc) : 0;
+                const totalDisc = itemDisc + orderDiscShare;
+                const grossProfit = sellTotal - costTotal;
+                const netProfit = grossProfit - orderDiscShare;
+                soldRetailItems.push({
+                  orderId: o.id,
+                  date: o.orderDate,
+                  customerName: o.customerName || '',
+                  name: it.name,
+                  qty,
+                  sellTotal,
+                  costTotal,
+                  itemDisc,
+                  orderDiscShare,
+                  totalDisc,
+                  netProfit
+                });
+              });
+            });
+            const sumSell = soldRetailItems.reduce((s, x) => s + x.sellTotal, 0);
+            const sumCost = soldRetailItems.reduce((s, x) => s + x.costTotal, 0);
+            const sumItemDisc = soldRetailItems.reduce((s, x) => s + x.itemDisc, 0);
+            const sumOrdDisc = soldRetailItems.reduce((s, x) => s + x.orderDiscShare, 0);
+            const sumAllDisc = sumItemDisc + sumOrdDisc;
+            const sumItemNetProfit = soldRetailItems.reduce((s, x) => s + x.netProfit, 0);
+            return `
+            <div class="space-y-4">
+              <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
+                <div class="flex items-center justify-between gap-2">
+                  <h3 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2"><span>🧵</span><span>ফেব্রিক্স ও প্রোডাক্ট সেক্টর লাভ (ফুল ডিটেইলস)</span></h3>
+                  <span class="px-3 py-1 rounded-full bg-blue-50 text-blue-800 border border-blue-200 text-[11px] font-extrabold">টেইলার্স ছাড়া</span>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                  <div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><div class="text-slate-500 font-bold">মোট বিক্রি</div><div class="text-base font-extrabold text-slate-900 mt-0.5">${formatTk(fin.retailGross)}</div></div>
+                  <div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><div class="text-slate-500 font-bold">মোট ক্রয়মূল্য</div><div class="text-base font-extrabold text-rose-600 mt-0.5">${formatTk(fin.retailCost)}</div></div>
+                  <div class="p-3 rounded-xl bg-amber-50 border border-amber-200"><div class="text-amber-800 font-bold">কাপড় থেকে ডিসকাউন্ট</div><div class="text-base font-extrabold text-amber-900 mt-0.5">${formatTk(sumAllDisc)}</div><div class="text-[10px] text-amber-700 font-bold">পপআপ: ${formatTk(sumItemDisc)} | বিল ৩০%: ${formatTk(fin.retailDiscount)}</div></div>
+                  <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200"><div class="text-emerald-800 font-bold">নিট লাভ</div><div class="text-base font-extrabold text-emerald-800 mt-0.5">${formatTk(retailNetProfit)}</div></div>
+                </div>
+                <div class="space-y-2 text-sm pt-1">
+                  <div class="flex justify-between items-center text-slate-700"><span>মোট গজ কাপড় ও পণ্য বিক্রিঃ</span><span class="font-extrabold text-slate-900">${formatTk(fin.retailGross)}</span></div>
+                  <div class="flex justify-between items-center text-slate-700"><span>বাদ (-): ক্রয়মূল্য (Cost):</span><span class="font-extrabold text-rose-600">- ${formatTk(fin.retailCost)}</span></div>
+                  ${fin.retailDiscount > 0 ? `<div class="flex justify-between items-center text-slate-700"><span>বাদ (-): অর্ডার ডিসকাউন্ট অংশ (৩০%)ঃ</span><span class="font-extrabold text-amber-700">- ${formatTk(fin.retailDiscount)}</span></div>` : ''}
+                  <label class="flex items-center gap-2 text-xs font-bold text-slate-700 pt-1 cursor-pointer">
+                    <input type="checkbox" ${reportDeductExpFromRetail ? 'checked' : ''} onchange="reportDeductExpFromRetail=this.checked; renderApp();" class="accent-emerald-700 w-4 h-4" />
+                    <span>দৈনিক খরচ (${formatTk(totalExp)}) ফেব্রিক্স লাভ থেকে বাদ দিন</span>
+                  </label>
+                </div>
+                <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
+                  <span class="text-base font-extrabold text-emerald-950">ফেব্রিক্স ও পণ্যের নিট লাভ</span>
+                  <span class="text-2xl font-extrabold text-emerald-800">${formatTk(retailNetProfit)}</span>
                 </div>
               </div>
-              <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                ${(state.partners || []).map((p, idx) => {
-                  const shareEarned = Math.round((combinedNetProfit * Number(p.sharePercent || 0)) / 100);
-                  const remaining = shareEarned - Number(p.withdrawn || 0);
+
+              <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs">
+                <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                  <h4 class="text-xs sm:text-sm font-extrabold text-slate-900">📋 বিক্রি হওয়া ফেব্রিক্স ও প্রোডাক্টের বিস্তারিত লাভ ও ডিসকাউন্ট তালিকা (${toBnNum(soldRetailItems.length)} টি)</h4>
+                  <button type="button" onclick="printActiveReport()" class="px-3 py-1.5 rounded-xl bg-slate-900 text-amber-300 text-xs font-extrabold cursor-pointer">🖨️ রিপোর্ট প্রিন্ট</button>
+                </div>
+                <div class="overflow-x-auto">
+                  <table class="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr class="bg-slate-50 border-b font-extrabold text-slate-600">
+                        <th class="p-3">মেমো ও তারিখ</th>
+                        <th class="p-3">কাপড় / প্রোডাক্টের নাম</th>
+                        <th class="p-3 text-center">পরিমাণ</th>
+                        <th class="p-3 text-right">বিক্রয়মূল্য</th>
+                        <th class="p-3 text-right">ক্রয়মূল্য</th>
+                        <th class="p-3 text-right">ডিসকাউন্ট</th>
+                        <th class="p-3 text-right">নিট লাভ</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                      ${soldRetailItems.length === 0 ? `<tr><td colspan="7" class="p-6 text-center text-slate-400 font-semibold">এই সময়ে কোনো ফেব্রিক্স বা প্রোডাক্ট বিক্রি হয়নি।</td></tr>` : soldRetailItems.map((it) => `
+                        <tr class="hover:bg-slate-50/70">
+                          <td class="p-3 font-bold"><span class="px-1.5 py-0.5 rounded bg-slate-900 text-amber-300 text-[10px]">#${String(it.orderId || '').replace('ORD-', '')}</span> <span class="text-[11px] text-slate-500 ml-1">${formatDateNice(it.date)}</span><div class="text-[10px] text-slate-500 font-normal mt-0.5">${it.customerName}</div></td>
+                          <td class="p-3 font-extrabold text-slate-900">${it.name}</td>
+                          <td class="p-3 text-center font-bold">${toBnNum(it.qty)}</td>
+                          <td class="p-3 text-right font-bold">${formatTk(it.sellTotal)}</td>
+                          <td class="p-3 text-right text-slate-600">${formatTk(it.costTotal)}</td>
+                          <td class="p-3 text-right font-bold text-amber-700">${it.totalDisc > 0 ? `- ${formatTk(it.totalDisc)}` : '০'}</td>
+                          <td class="p-3 text-right font-extrabold ${it.netProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${formatTk(it.netProfit)}</td>
+                        </tr>
+                      `).join('')}
+                    </tbody>
+                    ${soldRetailItems.length > 0 ? `
+                    <tfoot>
+                      <tr class="bg-slate-100 border-t-2 border-slate-300 font-extrabold text-slate-900">
+                        <td colspan="3" class="p-3 text-right">সর্বমোটঃ</td>
+                        <td class="p-3 text-right">${formatTk(sumSell)}</td>
+                        <td class="p-3 text-right">${formatTk(sumCost)}</td>
+                        <td class="p-3 text-right text-amber-800">${sumAllDisc > 0 ? `- ${formatTk(sumAllDisc)}` : '০'}</td>
+                        <td class="p-3 text-right ${sumItemNetProfit >= 0 ? 'text-emerald-800' : 'text-rose-700'}">${formatTk(sumItemNetProfit)}</td>
+                      </tr>
+                    </tfoot>` : ''}
+                  </table>
+                </div>
+              </div>
+            </div>
+            `;
+          })() : ''}
+
+          ${activeReportSubTab === 'PARTNERS' ? `
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-base sm:text-lg font-extrabold text-slate-900">🤝 ৩ পার্টনারের লভ্যাংশ ও মূলধন বণ্টন</h3>
+                <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold">মোট নিট লাভ: ${formatTk(combinedNetProfit)}</span>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                ${(state.partners || []).map((p) => {
+                  const shareAmt = Math.round((combinedNetProfit * Number(p.sharePercent || 0)) / 100);
                   return `
-                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
-                      <div>
-                        <label class="block text-[10px] font-bold text-slate-500">পার্টনারের নাম</label>
-                        <input type="text" value="${p.name}" onchange="state.partners[${idx}].name=this.value; persistState();" class="w-full px-2.5 py-1.5 rounded-xl border bg-white font-extrabold" />
-                      </div>
-                      <div class="grid grid-cols-2 gap-2">
-                        <div>
-                          <label class="block text-[10px] font-bold text-slate-500">মূলধন (৳)</label>
-                          <input type="number" value="${p.capital || 0}" onchange="state.partners[${idx}].capital=Number(this.value||0); persistState();" class="w-full px-2.5 py-1.5 rounded-xl border bg-white font-bold" />
-                        </div>
-                        <div>
-                          <label class="block text-[10px] font-bold text-slate-500">শেয়ার (%)</label>
-                          <input type="number" value="${p.sharePercent || 0}" onchange="state.partners[${idx}].sharePercent=Number(this.value||0); persistState(); renderApp();" class="w-full px-2.5 py-1.5 rounded-xl border bg-white font-extrabold" />
-                        </div>
-                      </div>
-                      <div class="p-2.5 rounded-xl bg-white border space-y-1">
-                        <div class="flex justify-between"><span>লভ্যাংশ অংশ:</span><b class="text-emerald-800">${formatTk(shareEarned)}</b></div>
-                        <div class="flex justify-between"><span>উত্তোলিত:</span><b>${formatTk(p.withdrawn || 0)}</b></div>
-                        <div class="flex justify-between border-t pt-1 font-extrabold"><span>অবশিষ্ট পাওনা:</span><span class="text-emerald-900">${formatTk(remaining)}</span></div>
-                      </div>
-                      <button type="button" onclick="openPartnerWithdrawModal('${p.id}', ${remaining})" class="w-full py-2 rounded-xl bg-emerald-700 text-white font-extrabold cursor-pointer">💸 লভ্যাংশ উত্তোলন</button>
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
+                      <div class="font-extrabold text-sm text-slate-900">${p.name}</div>
+                      <div class="flex justify-between"><span>মূলধন:</span><b>${formatTk(p.capital || 0)}</b></div>
+                      <div class="flex justify-between"><span>শেয়ার অংশ:</span><b class="text-emerald-800">${toBnNum(p.sharePercent || 0)}%</b></div>
+                      <div class="flex justify-between border-t pt-1.5 font-extrabold text-sm"><span>লভ্যাংশ:</span><span class="text-emerald-700">${formatTk(shareAmt)}</span></div>
                     </div>
                   `;
                 }).join('')}
@@ -3132,17 +3409,16 @@
           ` : ''}
 
           ${activeReportSubTab === 'SUMMARY' ? `
-            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-3 text-sm">
-              <h3 class="text-base font-extrabold text-slate-900">📋 পূর্ণাঙ্গ সারসংক্ষেপ (সব সেক্টর)</h3>
-              <div class="flex justify-between"><span>টেইলার্স সেক্টর নিট লাভ:</span><b class="text-emerald-800">${formatTk(fin.tailorNetProfit)}</b></div>
-              <div class="flex justify-between"><span>ফেব্রিক্স ও প্রোডাক্ট লাভ:</span><b class="text-emerald-800">${formatTk(fin.retailGrossProfit)}</b></div>
-              <div class="flex justify-between"><span>বাদ (-): দৈনিক খরচ:</span><b class="text-rose-600">- ${formatTk(totalExp)}</b></div>
-              <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex justify-between items-center">
-                <span class="font-extrabold text-emerald-950">সর্বমোট নিট লাভ</span>
-                <span class="text-2xl font-extrabold text-emerald-800">${formatTk(fin.tailorNetProfit + fin.retailGrossProfit - totalExp)}</span>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
+              <h3 class="text-base sm:text-lg font-extrabold text-slate-900">📋 পূর্ণাঙ্গ সারসংক্ষেপ (সব সেক্টর)</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200"><div class="font-bold text-emerald-800">টেইলার্স নিট লাভ</div><div class="text-2xl font-extrabold text-emerald-900 mt-1">${formatTk(fin.tailorNetProfit)}</div></div>
+                <div class="p-4 rounded-2xl bg-blue-50 border border-blue-200"><div class="font-bold text-blue-800">ফেব্রিক্স ও পণ্য নিট লাভ</div><div class="text-2xl font-extrabold text-blue-900 mt-1">${formatTk(retailNetProfit)}</div></div>
+                <div class="p-4 rounded-2xl bg-slate-900 text-amber-300"><div class="font-bold">সর্বমোট নিট লাভ</div><div class="text-2xl font-extrabold mt-1">${formatTk(combinedNetProfit)}</div></div>
               </div>
             </div>
           ` : ''}
+          </div>
         </div>
       `;
     }
@@ -3594,6 +3870,36 @@
       renderApp();
     }
 
+    function openPaySupplierModal(supId) {
+      const sup = (state.suppliers || []).find((s) => s.id === supId);
+      if (!sup) return;
+      const html = `
+        <div class="px-5 py-4 border-b royal-gradient text-white flex justify-between items-center">
+          <h3 class="text-sm font-extrabold text-amber-300">৳ মহাজন বাকি পরিশোধ — ${sup.name}</h3>
+          <button type="button" onclick="closeModal()" class="text-white cursor-pointer">✕</button>
+        </div>
+        <form onsubmit="submitPaySupplier(event, '${sup.id}')" class="p-5 space-y-3 text-xs">
+          <div><label class="block font-bold mb-1">পরিশোধের পরিমাণ (বাকি: ${formatTk(sup.due || 0)})</label><input id="sup-pay-amt" type="number" min="1" value="${sup.due || 0}" required class="w-full px-3 py-2 rounded-xl border border-emerald-500 font-extrabold text-base" /></div>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border font-bold cursor-pointer">বাতিল</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-700 text-white font-extrabold cursor-pointer">✓ পরিশোধ করুন</button>
+          </div>
+        </form>
+      `;
+      openModal(html, 'max-w-sm');
+    }
+
+    function submitPaySupplier(e, supId) {
+      e.preventDefault();
+      const sup = (state.suppliers || []).find((s) => s.id === supId);
+      const amt = Number(document.getElementById('sup-pay-amt')?.value || 0);
+      if (sup && amt > 0) sup.due = Math.max(0, Number(sup.due || 0) - amt);
+      persistState();
+      closeModal();
+      showToast(`${formatTk(amt)} মহাজনকে পরিশোধ করা হয়েছে!`, 'success');
+      renderApp();
+    }
+
     function openNewPurchaseModal() {
       const suppliers = state.suppliers || [];
       const items = state.inventory || [];
@@ -3891,7 +4197,7 @@
               <span class="text-[10px] text-emerald-700">ডানপাশে বাড়তি টাকা লিখুন</span>
             </div>
             <div id="edg-designs-wrap" class="space-y-1.5 max-h-60 overflow-y-auto pr-1">
-              ${designs.map((d, idx) => {
+              ${designs.map((d) => {
                 const r = parseDesignRates(d, designRates);
                 return `
                   <div class="edg-row flex items-center gap-1.5 bg-white p-1.5 rounded-lg border border-slate-200">
@@ -3955,6 +4261,160 @@
       closeModal();
       showToast(`✓ "${grm.name}"-এর ডিজাইন ও বাড়তি রেট সেভ হয়েছে!`, 'success');
       renderApp();
+    }
+
+    // ==========================================
+    // 10B. ADMIN, SHOP & WHATSAPP SETTINGS HELPERS
+    // ==========================================
+    function openAddSmartAdminModal(defaultRole = 'MANAGER') {
+      if (!requireMasterGuard('নতুন অ্যাডমিন যোগ')) return;
+      const html = `
+        <div class="px-5 py-4 border-b royal-gradient text-white flex justify-between items-center">
+          <h3 class="text-sm font-extrabold text-amber-300">+ নতুন অ্যাডমিন অ্যাকাউন্ট</h3>
+          <button type="button" onclick="closeModal()" class="text-white cursor-pointer">✕</button>
+        </div>
+        <form onsubmit="submitAddSmartAdmin(event)" class="p-5 space-y-3 text-xs">
+          <div>
+            <label class="block font-bold mb-1">প্যানেল / ভূমিকা *</label>
+            <select id="adm-new-role" class="w-full px-3 py-2 rounded-xl border font-bold">
+              <option value="MASTER" ${defaultRole === 'MASTER' ? 'selected' : ''}>মাস্টার অ্যাডমিন</option>
+              <option value="MANAGER" ${defaultRole === 'MANAGER' ? 'selected' : ''}>ম্যানেজার অ্যাডমিন</option>
+              <option value="KARIGOR" ${defaultRole === 'KARIGOR' ? 'selected' : ''}>কারিগর অ্যাডমিন (সুইং ডান)</option>
+              <option value="FINISHING" ${defaultRole === 'FINISHING' ? 'selected' : ''}>ফিনিশিং ম্যান অ্যাডমিন (কমপ্লিট ডান)</option>
+            </select>
+          </div>
+          <div><label class="block font-bold mb-1">নাম *</label><input id="adm-new-name" type="text" required class="w-full px-3 py-2 rounded-xl border font-bold" /></div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block font-bold mb-1">মোবাইল নম্বর *</label><input id="adm-new-phone" type="tel" required class="w-full px-3 py-2 rounded-xl border font-bold" /></div>
+            <div><label class="block font-bold mb-1">পাসওয়ার্ড / পিন *</label><input id="adm-new-pin" type="text" required class="w-full px-3 py-2 rounded-xl border border-amber-400 font-extrabold" /></div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border font-bold cursor-pointer">বাতিল</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-700 text-white font-extrabold cursor-pointer">✓ সেভ করুন</button>
+          </div>
+        </form>
+      `;
+      openModal(html, 'max-w-md');
+    }
+
+    function submitAddSmartAdmin(e) {
+      e.preventDefault();
+      if (!requireMasterGuard('নতুন অ্যাডমিন যোগ')) return;
+      const role = document.getElementById('adm-new-role')?.value || 'MANAGER';
+      const name = (document.getElementById('adm-new-name')?.value || '').trim();
+      const phone = (document.getElementById('adm-new-phone')?.value || '').trim();
+      const pin = (document.getElementById('adm-new-pin')?.value || '').trim();
+      if (!name) return;
+      const obj = { id: 'ADM-' + Date.now(), name, phone, pin };
+      if (role === 'MASTER') state.auth.masterAdmins.push(obj);
+      else if (role === 'MANAGER') state.auth.managerAdmins.push(obj);
+      else if (role === 'FINISHING') state.auth.finishingAdmins.push(obj);
+      else state.auth.karigorAdmins.push(obj);
+      persistState();
+      closeModal();
+      showToast(`${name} যুক্ত হয়েছে!`, 'success');
+      renderApp();
+    }
+
+    function saveAdminRolesSetup(e) {
+      e.preventDefault();
+      if (!requireMasterGuard('অ্যাডমিন তথ্য আপডেট')) return;
+      (state.auth.masterAdmins || []).forEach((m, idx) => {
+        m.name = document.getElementById(`ma-name-${idx}`)?.value.trim() || m.name;
+        m.phone = document.getElementById(`ma-phone-${idx}`)?.value.trim() || '';
+        m.pin = document.getElementById(`ma-pin-${idx}`)?.value.trim() || '';
+      });
+      (state.auth.managerAdmins || []).forEach((mg, idx) => {
+        mg.name = document.getElementById(`mgr-name-${idx}`)?.value.trim() || mg.name;
+        mg.phone = document.getElementById(`mgr-phone-${idx}`)?.value.trim() || '';
+        mg.pin = document.getElementById(`mgr-pin-${idx}`)?.value.trim() || '';
+      });
+      (state.auth.karigorAdmins || []).forEach((kg, idx) => {
+        kg.name = document.getElementById(`krga-name-${idx}`)?.value.trim() || kg.name;
+        kg.phone = document.getElementById(`krga-phone-${idx}`)?.value.trim() || '';
+        kg.pin = document.getElementById(`krga-pin-${idx}`)?.value.trim() || '';
+      });
+      (state.auth.finishingAdmins || []).forEach((fn, idx) => {
+        fn.name = document.getElementById(`fna-name-${idx}`)?.value.trim() || fn.name;
+        fn.phone = document.getElementById(`fna-phone-${idx}`)?.value.trim() || '';
+        fn.pin = document.getElementById(`fna-pin-${idx}`)?.value.trim() || '';
+      });
+      persistState();
+      showToast('✓ অ্যাডমিন তথ্য সেভ হয়েছে!', 'success');
+      renderApp();
+    }
+
+    function deleteSmartAdminAccount(role, id) {
+      if (!requireMasterGuard('অ্যাডমিন ডিলিট')) return;
+      if (role === 'MASTER') state.auth.masterAdmins = state.auth.masterAdmins.filter((x) => x.id !== id);
+      else if (role === 'MANAGER') state.auth.managerAdmins = state.auth.managerAdmins.filter((x) => x.id !== id);
+      else if (role === 'FINISHING') state.auth.finishingAdmins = state.auth.finishingAdmins.filter((x) => x.id !== id);
+      else state.auth.karigorAdmins = state.auth.karigorAdmins.filter((x) => x.id !== id);
+      persistState();
+      showToast('অ্যাডমিন মুছে ফেলা হয়েছে।', 'warn');
+      renderApp();
+    }
+
+    function handleFileToHiddenInput(e, targetId) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const el = document.getElementById(targetId);
+        if (el) el.value = reader.result;
+        showToast('ছবি লোড হয়েছে! নিচে সেভ বাটনে চাপুন।', 'success');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handleMemoBannerUpload(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const el = document.getElementById('set-shop-memo-banner-data');
+        if (el) el.value = reader.result;
+        const prev = document.getElementById('set-memo-banner-preview');
+        if (prev) prev.innerHTML = `<img src="${reader.result}" alt="Memo Banner" class="w-full max-h-28 object-contain rounded-lg" />`;
+        showToast('মেমো হেডার ছবি লোড হয়েছে! নিচে সেভ করুন।', 'success');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearMemoBannerImage() {
+      const el = document.getElementById('set-shop-memo-banner-data');
+      if (el) el.value = '';
+      const prev = document.getElementById('set-memo-banner-preview');
+      if (prev) prev.innerHTML = `<div class="text-[11px] text-slate-400 font-bold py-2 text-center">কোনো কাস্টম হেডার ছবি আপলোড করা নেই (ডিফল্ট হেডার দেখাবে)</div>`;
+    }
+
+    function saveShopSettingsForm(e) {
+      e.preventDefault();
+      if (!requireMasterGuard('শোরুম তথ্য সেভ')) return;
+      state.shop.nameBn = document.getElementById('set-shop-bn')?.value.trim() || state.shop.nameBn;
+      state.shop.phones = document.getElementById('set-shop-phones')?.value.trim() || state.shop.phones;
+      state.shop.address = document.getElementById('set-shop-addr')?.value.trim() || state.shop.address;
+      state.shop.memoNotice = document.getElementById('set-shop-notice')?.value || '';
+      const logoVal = document.getElementById('set-shop-logo-data')?.value || '';
+      const bannerVal = document.getElementById('set-shop-memo-banner-data')?.value || '';
+      state.shop.logoImage = logoVal;
+      state.shop.memoBannerImage = bannerVal;
+      persistState();
+      showToast('✓ শোরুম, লোগো ও মেমো তথ্য সেভ হয়েছে!', 'success');
+      renderApp();
+    }
+
+    function saveWhatsAppApiSettings(e) {
+      e.preventDefault();
+      if (!requireMasterGuard('WhatsApp সেটিংস সেভ')) return;
+      state.whatsappApi = {
+        enabled: Boolean(document.getElementById('wa-api-enabled')?.checked),
+        apiUrl: (document.getElementById('wa-api-url')?.value || '').trim(),
+        instanceId: (document.getElementById('wa-api-inst')?.value || '').trim(),
+        token: (document.getElementById('wa-api-token')?.value || '').trim()
+      };
+      persistState();
+      showToast('✓ WhatsApp সেটিংস সেভ হয়েছে!', 'success');
     }
 
     function downloadJsonBackup() {
