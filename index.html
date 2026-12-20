@@ -11,6 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <style>
     body {
       font-family: 'Hind Siliguri', 'Inter', sans-serif;
@@ -2117,7 +2118,33 @@
     function triggerDirectPrintFromPreview() {
       const area = document.getElementById('print-area');
       if (area) area.classList.remove('hidden');
-      setTimeout(() => { window.print(); }, 120);
+      try {
+        window.print();
+      } catch (err) {
+        showToast('এই ব্রাউজারে প্রিন্ট ব্লক করা আছে—দয়া করে "PDF ডাউনলোড" বাটনে চাপুন।', 'warn');
+      }
+    }
+
+    function downloadMemoAsPdf(serialNum) {
+      const el = document.getElementById('memo-preview-sheet-wrap');
+      if (!el) return;
+      if (typeof html2pdf === 'undefined') {
+        showToast('PDF টুল লোড হয়নি—ইন্টারনেট সংযোগ চেক করে আবার চেষ্টা করুন।', 'warn');
+        return;
+      }
+      showToast('PDF তৈরি হচ্ছে, একটু অপেক্ষা করুন...', 'success');
+      const opt = {
+        margin: 4,
+        filename: `Memo_${serialNum || 'Order'}.pdf`,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+      };
+      html2pdf().set(opt).from(el).save().then(() => {
+        showToast('✓ PDF ডাউনলোড সম্পন্ন হয়েছে!', 'success');
+      }).catch(() => {
+        showToast('PDF ডাউনলোড করতে সমস্যা হয়েছে।', 'warn');
+      });
     }
 
     function closePrintPreviewModal() {
@@ -2226,71 +2253,71 @@
            </div>`;
 
       const sheetHtml = `
-        <div style="width: 100%; min-width: 680px; max-width: 720px; margin: 0 auto; padding: 2px 4px; background: #fff; color: #000; font-family: 'Hind Siliguri', 'Inter', sans-serif; box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact;">
+        <div style="width: 100%; min-width: 680px; margin: 0 auto; padding: 2px 4px; background: #fff; color: #000; font-family: 'Hind Siliguri', 'Inter', sans-serif; box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact;">
           ${memoHeaderHtml}
 
-          <div style="border: 1px solid #334155; border-radius: 3px; padding: 3px 4px; background: #fff; box-sizing: border-box; width: 100%;">
-            <div style="display: grid; grid-template-columns: 30% 46% 24%; gap: 0; align-items: start; font-size: 7.5px; line-height: 1.25; width: 100%; box-sizing: border-box;">
-              <div style="padding-right: 4px; box-sizing: border-box; min-width: 0;">
+          <table style="width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 9px; line-height: 1.25;">
+            <tr>
+              <td style="width: 34%; vertical-align: top; padding-right: 6px;">
                 <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
-                  <tr><td style="border: 1px solid #475569; padding: 1.5px 3px; font-weight: 700; width: 42%;">Serial:</td><td style="border: 1px solid #475569; padding: 1.5px 3px; font-weight: 800; word-break: break-word;">${serialNum}</td></tr>
-                  <tr><td style="border: 1px solid #475569; padding: 1.5px 3px; font-weight: 700;">Order Date:</td><td style="border: 1px solid #475569; padding: 1.5px 3px; font-weight: 700; word-break: break-word;">${toEnNum(formatDateNice(ord.orderDate))}</td></tr>
-                  <tr><td style="border: 1px solid #475569; padding: 1.5px 3px; font-weight: 700;">Delivery Date:</td><td style="border: 1px solid #475569; padding: 1.5px 3px; font-weight: 800; word-break: break-word;">${toEnNum(formatDateNice(ord.deliveryDate))}</td></tr>
-                  <tr><td style="border: 1px solid #475569; padding: 1.5px 3px; font-weight: 700;">Name:</td><td style="border: 1px solid #475569; padding: 1.5px 3px; font-weight: 800; word-break: break-word;">${ord.customerName}</td></tr>
-                  <tr><td style="border: 1px solid #475569; padding: 1.5px 3px; font-weight: 700;">Mobile No:</td><td style="border: 1px solid #475569; padding: 1.5px 3px; font-weight: 800; word-break: break-word;">${toEnNum(ord.customerPhone)}</td></tr>
+                  <tr><td style="border: 1px solid #94a3b8; padding: 2px 4px; font-weight: 700; width: 42%;">Serial:</td><td style="border: 1px solid #94a3b8; padding: 2px 4px; font-weight: 800;">${serialNum}</td></tr>
+                  <tr><td style="border: 1px solid #94a3b8; padding: 2px 4px; font-weight: 700;">Order Date:</td><td style="border: 1px solid #94a3b8; padding: 2px 4px; font-weight: 700;">${toEnNum(formatDateNice(ord.orderDate))}</td></tr>
+                  <tr><td style="border: 1px solid #94a3b8; padding: 2px 4px; font-weight: 700;">Delivery Date:</td><td style="border: 1px solid #94a3b8; padding: 2px 4px; font-weight: 800;">${toEnNum(formatDateNice(ord.deliveryDate))}</td></tr>
+                  <tr><td style="border: 1px solid #94a3b8; padding: 2px 4px; font-weight: 700;">Name:</td><td style="border: 1px solid #94a3b8; padding: 2px 4px; font-weight: 800; word-break: break-word;">${ord.customerName}</td></tr>
+                  <tr><td style="border: 1px solid #94a3b8; padding: 2px 4px; font-weight: 700;">Mobile No:</td><td style="border: 1px solid #94a3b8; padding: 2px 4px; font-weight: 800;">${toEnNum(ord.customerPhone)}</td></tr>
                 </table>
-                <div style="margin-top: 3px; padding: 2px 3px; background: #f8fafc; border: 1px solid #94a3b8; border-radius: 2px; font-size: 6.5px; line-height: 1.2; font-weight: 700; color: #0f172a; text-align: left;">
+                <div style="margin-top: 4px; font-size: 7.5px; line-height: 1.3; font-weight: 700; color: #0f172a; text-align: left;">
                   ${noticeLines.map((line) => `<div>${line}</div>`).join('')}
                 </div>
-              </div>
+              </td>
 
-              <div style="padding-right: 4px; box-sizing: border-box; min-width: 0;">
+              <td style="width: 44%; vertical-align: top; padding-right: 6px;">
                 <table style="width: 100%; border-collapse: collapse;">
                   <thead>
-                    <tr style="background: #e2e8f0;">
-                      <th style="border: 1px solid #475569; padding: 1.5px 3px; text-align: left;">Description</th>
-                      <th style="border: 1px solid #475569; padding: 1.5px 2px; text-align: center; width: 24px;">Qty</th>
-                      <th style="border: 1px solid #475569; padding: 1.5px 3px; text-align: right; width: 42px;">Rate</th>
-                      <th style="border: 1px solid #475569; padding: 1.5px 3px; text-align: right; width: 46px;">Total</th>
+                    <tr style="background: #f1f5f9;">
+                      <th style="border: 1px solid #94a3b8; padding: 2px 4px; text-align: left;">Description</th>
+                      <th style="border: 1px solid #94a3b8; padding: 2px 3px; text-align: center; width: 28px;">Qty</th>
+                      <th style="border: 1px solid #94a3b8; padding: 2px 4px; text-align: right; width: 46px;">Rate</th>
+                      <th style="border: 1px solid #94a3b8; padding: 2px 4px; text-align: right; width: 52px;">Total</th>
                     </tr>
                   </thead>
                   <tbody>
                     ${(ord.items || []).map((it) => `
                       <tr>
-                        <td style="border: 1px solid #475569; padding: 1.5px 3px; font-weight: 700; word-break: break-word;">${it.name}</td>
-                        <td style="border: 1px solid #475569; padding: 1.5px 2px; text-align: center; font-weight: 700; white-space: nowrap;">x${toEnNum(it.qty)}</td>
-                        <td style="border: 1px solid #475569; padding: 1.5px 3px; text-align: right; font-weight: 700; white-space: nowrap;">${formatTkEn(it.price)}</td>
-                        <td style="border: 1px solid #475569; padding: 1.5px 3px; text-align: right; font-weight: 800; white-space: nowrap;">${formatTkEn(Number(it.price || 0) * Number(it.qty || 1))}</td>
+                        <td style="border: 1px solid #94a3b8; padding: 2px 4px; font-weight: 700; word-break: break-word;">${it.name}</td>
+                        <td style="border: 1px solid #94a3b8; padding: 2px 3px; text-align: center; font-weight: 700; white-space: nowrap;">x${toEnNum(it.qty)}</td>
+                        <td style="border: 1px solid #94a3b8; padding: 2px 4px; text-align: right; font-weight: 700; white-space: nowrap;">${formatTkEn(it.price)}</td>
+                        <td style="border: 1px solid #94a3b8; padding: 2px 4px; text-align: right; font-weight: 800; white-space: nowrap;">${formatTkEn(Number(it.price || 0) * Number(it.qty || 1))}</td>
                       </tr>
                     `).join('')}
                   </tbody>
                 </table>
-              </div>
+              </td>
 
-              <div style="box-sizing: border-box; min-width: 0;">
+              <td style="width: 22%; vertical-align: top;">
                 <table style="width: 100%; border-collapse: collapse;">
-                  <tr><td style="border: 1px solid #475569; padding: 1.5px 3px; font-weight: 700; white-space: nowrap;">Total</td><td style="border: 1px solid #475569; padding: 1.5px 3px; text-align: right; font-weight: 800; white-space: nowrap;">${formatTkEn(subTotal)}</td></tr>
-                  ${Number(ord.discount || 0) > 0 ? `<tr><td style="border: 1px solid #475569; padding: 1.5px 3px; font-weight: 700; white-space: nowrap;">Discount</td><td style="border: 1px solid #475569; padding: 1.5px 3px; text-align: right; font-weight: 700; white-space: nowrap;">${formatTkEn(ord.discount)}</td></tr>` : ''}
-                  <tr><td style="border: 1px solid #475569; padding: 1.5px 3px; font-weight: 700; white-space: nowrap;">Previous Due</td><td style="border: 1px solid #475569; padding: 1.5px 3px; text-align: right; font-weight: 700; white-space: nowrap;">${formatTkEn(prevDue)}</td></tr>
-                  <tr><td style="border: 1px solid #475569; padding: 1.5px 3px; font-weight: 700; white-space: nowrap;">Payable Total</td><td style="border: 1px solid #475569; padding: 1.5px 3px; text-align: right; font-weight: 800; white-space: nowrap;">${formatTkEn(payableTotal)}</td></tr>
-                  <tr><td style="border: 1px solid #475569; padding: 1.5px 3px; font-weight: 700; white-space: nowrap;">Paid</td><td style="border: 1px solid #475569; padding: 1.5px 3px; text-align: right; font-weight: 800; white-space: nowrap;">${formatTkEn(ord.paidAmount)}</td></tr>
-                  <tr><td style="border: 1px solid #475569; padding: 1.5px 3px; font-weight: 700; white-space: nowrap;">Total Due</td><td style="border: 1px solid #475569; padding: 1.5px 3px; text-align: right; font-weight: 800; white-space: nowrap;">${formatTkEn(totalDue)}</td></tr>
-                  <tr><td style="border: 1px solid #475569; padding: 1.5px 3px; font-weight: 700; white-space: nowrap;">Due</td><td style="border: 1px solid #475569; padding: 1.5px 3px; text-align: right; font-weight: 800; white-space: nowrap;">${formatTkEn(bd.due)}</td></tr>
+                  <tr><td style="border: 1px solid #94a3b8; padding: 2px 4px; font-weight: 700; white-space: nowrap;">Total</td><td style="border: 1px solid #94a3b8; padding: 2px 4px; text-align: right; font-weight: 800; white-space: nowrap;">${formatTkEn(subTotal)}</td></tr>
+                  ${Number(ord.discount || 0) > 0 ? `<tr><td style="border: 1px solid #94a3b8; padding: 2px 4px; font-weight: 700; white-space: nowrap;">Discount</td><td style="border: 1px solid #94a3b8; padding: 2px 4px; text-align: right; font-weight: 700; white-space: nowrap;">${formatTkEn(ord.discount)}</td></tr>` : ''}
+                  <tr><td style="border: 1px solid #94a3b8; padding: 2px 4px; font-weight: 700; white-space: nowrap;">Previous Due</td><td style="border: 1px solid #94a3b8; padding: 2px 4px; text-align: right; font-weight: 700; white-space: nowrap;">${formatTkEn(prevDue)}</td></tr>
+                  <tr><td style="border: 1px solid #94a3b8; padding: 2px 4px; font-weight: 700; white-space: nowrap;">Payable Total</td><td style="border: 1px solid #94a3b8; padding: 2px 4px; text-align: right; font-weight: 800; white-space: nowrap;">${formatTkEn(payableTotal)}</td></tr>
+                  <tr><td style="border: 1px solid #94a3b8; padding: 2px 4px; font-weight: 700; white-space: nowrap;">Paid</td><td style="border: 1px solid #94a3b8; padding: 2px 4px; text-align: right; font-weight: 800; white-space: nowrap;">${formatTkEn(ord.paidAmount)}</td></tr>
+                  <tr><td style="border: 1px solid #94a3b8; padding: 2px 4px; font-weight: 700; white-space: nowrap;">Total Due</td><td style="border: 1px solid #94a3b8; padding: 2px 4px; text-align: right; font-weight: 800; white-space: nowrap;">${formatTkEn(totalDue)}</td></tr>
+                  <tr><td style="border: 1px solid #94a3b8; padding: 2px 4px; font-weight: 700; white-space: nowrap;">Due</td><td style="border: 1px solid #94a3b8; padding: 2px 4px; text-align: right; font-weight: 800; white-space: nowrap;">${formatTkEn(bd.due)}</td></tr>
                 </table>
-                <div style="margin-top: 8px; text-align: center;">
-                  <div style="border-top: 1px dashed #334155; padding-top: 1px; font-size: 6.5px; font-weight: 700;">Authority Signature</div>
+                <div style="margin-top: 22px; text-align: center;">
+                  <div style="border-top: 1px dashed #64748b; padding-top: 2px; font-size: 7.5px; font-weight: 700;">Authority Signature</div>
                 </div>
-              </div>
-            </div>
+              </td>
+            </tr>
+          </table>
 
-            <div style="margin-top: 3px; background: #0f172a; color: #fff; text-align: center; padding: 2px 6px; border-radius: 2px; font-size: 7.5px; font-weight: 800; letter-spacing: 0.4px; -webkit-print-color-adjust: exact; print-color-adjust: exact;">
-              ★★ Thank you, please come again ★★
-            </div>
+          <div style="margin-top: 6px; background: #0f172a; color: #fff; text-align: center; padding: 2.5px 6px; font-size: 8.5px; font-weight: 800; letter-spacing: 0.4px; -webkit-print-color-adjust: exact; print-color-adjust: exact;">
+            ★★ Thank you, please come again ★★
           </div>
 
-          <div style="margin: 5px 0; border-top: 1.5px dashed #475569;"></div>
+          <div style="margin: 6px 0; border-top: 1.5px dashed #475569;"></div>
 
-          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px;">
+          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px;">
             ${firstPageItems.map((item) => renderTagCardHtml(item)).join('')}
           </div>
         </div>
@@ -2317,12 +2344,13 @@
             <p class="text-[11px] text-emerald-200">${ord.customerName} (${ord.customerPhone}) • মোট পোশাক: ${toBnNum(tailorItems.length)} টি</p>
           </div>
           <div class="flex items-center gap-2">
-            <button type="button" onclick="triggerDirectPrintFromPreview()" class="px-4 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold cursor-pointer">🖨️ এখনই প্রিন্ট / PDF সেভ</button>
+            <button type="button" onclick="downloadMemoAsPdf('${serialNum}')" class="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold cursor-pointer">⬇️ PDF ডাউনলোড</button>
+            <button type="button" onclick="triggerDirectPrintFromPreview()" class="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold cursor-pointer">🖨️ প্রিন্ট</button>
             <button type="button" onclick="closePrintPreviewModal()" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold cursor-pointer">✕ বন্ধ</button>
           </div>
         </div>
         <div class="p-3 sm:p-5 bg-slate-200 overflow-auto max-h-[78vh]">
-          <div class="overflow-x-auto">${sheetHtml}</div>
+          <div id="memo-preview-sheet-wrap" class="overflow-x-auto bg-white">${sheetHtml}</div>
         </div>
       `;
       openModal(modalHtml, 'max-w-4xl');
