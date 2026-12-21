@@ -22,26 +22,39 @@
     }
     @media print {
       @page {
-        size: A4;
-        margin: 4mm;
+        size: A4 portrait;
+        margin: 5mm;
       }
       html, body {
-        margin: 0 !important;
+        width: 210mm !important;
+        margin: 0 auto !important;
         padding: 0 !important;
         background: #fff !important;
         height: auto !important;
         overflow: visible !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
       }
       #app-root, #modal-root, #toast-root {
         display: none !important;
       }
       #print-area {
         position: static !important;
-        width: 100% !important;
+        width: 200mm !important;
+        max-width: 200mm !important;
         display: block !important;
         background: #fff !important;
-        margin: 0 !important;
+        margin: 0 auto !important;
         padding: 0 !important;
+        box-sizing: border-box !important;
+      }
+      .memo-print-sheet {
+        width: 200mm !important;
+        max-width: 200mm !important;
+        min-width: 0 !important;
+        margin: 0 auto !important;
+        padding: 2mm !important;
+        box-sizing: border-box !important;
       }
       .print-page-break {
         page-break-before: always !important;
@@ -2253,7 +2266,7 @@
            </div>`;
 
       const sheetHtml = `
-        <div style="width: 100%; min-width: 680px; margin: 0 auto; padding: 2px 4px; background: #fff; color: #000; font-family: 'Hind Siliguri', 'Inter', sans-serif; box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact;">
+        <div class="memo-print-sheet" style="width: 100%; max-width: 200mm; min-width: 680px; margin: 0 auto; padding: 2px 4px; background: #fff; color: #000; font-family: 'Hind Siliguri', 'Inter', sans-serif; box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact;">
           ${memoHeaderHtml}
 
           <table style="width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 9px; line-height: 1.25;">
@@ -2323,7 +2336,7 @@
         </div>
 
         ${extraPages.map((pageItems, pIdx) => `
-          <div class="print-page-break" style="width: 100%; max-width: 200mm; margin: 0 auto; padding: 3mm; background: #fff; color: #000; font-family: 'Hind Siliguri', 'Inter', sans-serif; box-sizing: border-box;">
+          <div class="print-page-break memo-print-sheet" style="width: 100%; max-width: 200mm; margin: 0 auto; padding: 3mm; background: #fff; color: #000; font-family: 'Hind Siliguri', 'Inter', sans-serif; box-sizing: border-box;">
             <div style="font-size: 9.5px; font-weight: 700; color: #64748b; margin-bottom: 5px; display: flex; justify-content: space-between;">
               <span>Serial: ${serialNum} — ${ord.customerName}</span>
               <span>পৃষ্ঠা ${toBnNum(pIdx + 2)} / ${toBnNum(extraPages.length + 1)}</span>
