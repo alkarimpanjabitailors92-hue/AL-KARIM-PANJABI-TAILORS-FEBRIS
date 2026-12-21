@@ -52,7 +52,14 @@
         max-width: 202mm !important;
         min-width: 0 !important;
         margin: 0 auto !important;
-        padding: 0 !important;
+        padding: 4mm !important;
+        box-sizing: border-box !important;
+      }
+      .customer-copy-box {
+        border: 2px solid #000 !important;
+        border-radius: 6px !important;
+        padding: 6px 8px !important;
+        background: #fff !important;
         box-sizing: border-box !important;
       }
       .print-page-break {
@@ -2280,8 +2287,8 @@
            </div>`;
 
       const sheetHtml = `
-        <div class="memo-print-sheet" style="width: 100%; max-width: 202mm; min-width: 720px; margin: 0 auto; padding: 2px 4px; background: #fff; color: #000; font-family: 'Hind Siliguri', 'Inter', sans-serif; box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact;">
-          <div style="border: 2px solid #000; border-radius: 6px; padding: 6px 8px; background: #fff; box-sizing: border-box;">
+        <div class="memo-print-sheet" style="width: 100%; max-width: 202mm; min-width: 720px; margin: 0 auto; padding: 4mm; background: #fff; color: #000; font-family: 'Hind Siliguri', 'Inter', sans-serif; box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact;">
+          <div class="customer-copy-box" style="border: 2px solid #000; border-radius: 6px; padding: 6px 8px; background: #fff; box-sizing: border-box;">
           ${memoHeaderHtml}
 
           <table style="width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 9.5px; line-height: 1.3;">
