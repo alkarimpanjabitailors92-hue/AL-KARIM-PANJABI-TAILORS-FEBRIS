@@ -1,4 +1,3 @@
-```html
 <!DOCTYPE html>
 <html lang="bn">
 <head>
@@ -123,8 +122,7 @@
       }
       const match = String(label || '').match(/\+৳\s*([0-9০-৯]+)/);
       const custExtra = match ? Number(toEnNum(match[1])) : 0;
-      const karExtra = custExtra > 0 ? Math.round(custExtra * 0.4) : 0;
-      return { custExtra, karExtra };
+      return { custExtra, karExtra: 0 };
     }
 
     let cloudDb = null, cloudSyncStatus = 'OFFLINE', isApplyingCloudUpdate = false, adminPinUnlocked = false;
@@ -136,7 +134,7 @@
     let reportDeductExpFromRetail = true, prodDrillFilter = 'ALL', karigorSubTab = 'SUMMARY', workLogSearch = '', workLogStageFilter = 'ALL', workLogWorkerFilter = 'ALL';
     let activeSettingsSubTab = 'ADMIN', invSearchTerm = '';
     let activeEdgTab = 'BASIC';
-
+    let dueReportSearch = '';
     const DEFAULT_GARMENTS = [
       { id: 'GRM-01', name: 'এরাবিয়ান ক্লাসিক', icon: '👘', price: 600, karigorFee: 210, completeFee: 30, fields: PANJABI_FIELDS, designs: SPECIAL_DESIGNS, designRates: {}, customDropdowns: JSON.parse(JSON.stringify(DEFAULT_PANJABI_DROPDOWNS)) },
       { id: 'GRM-02', name: 'এরাবিয়ান স্পেশাল', icon: '👘', price: 750, karigorFee: 260, completeFee: 30, fields: PANJABI_FIELDS, designs: SPECIAL_DESIGNS, designRates: {}, customDropdowns: JSON.parse(JSON.stringify(DEFAULT_PANJABI_DROPDOWNS)) },
@@ -879,7 +877,10 @@
         if (gTitle && val) { customSelections[gTitle] = val; customNotes.push(`${gTitle}: ${val}`); if (sendToTag) autoTagParts.push(val); }
       });
       const tagParts = [], manualTag = (document.getElementById('grm-tag-note')?.value || '').trim();
-      if (manualTag) tagParts.push(manualTag); autoTagParts.forEach((p) => { if (!tagParts.includes(p)) tagParts.push(p); });
+      if (manualTag) {
+        manualTag.split(',').map((p) => p.trim()).filter(Boolean).forEach((p) => { if (!tagParts.includes(p)) tagParts.push(p); });
+      }
+      autoTagParts.forEach((p) => { if (!tagParts.includes(p)) tagParts.push(p); });
       const extraNote = (document.getElementById('grm-extra-note')?.value || '').trim();
       const baseKarigorFee = Number(document.getElementById('grm-kfee')?.getAttribute('data-base') || grm.karigorFee || 0);
       const totalKarigorFee = Number(document.getElementById('grm-kfee')?.value || grm.karigorFee || 0);
@@ -952,13 +953,15 @@
       if (karigorOnly && tailorItems.length === 0) { showToast('এই অর্ডারে কোনো টেইলার্স আইটেম নেই!', 'warn'); return; }
       const renderTagCardHtml = (item) => {
         const qty = Math.max(1, Number(item.qty || 1));
-        const smallTags = Array.from({ length: qty }).map((_, qi) => { tagCounter += 1; return `<div style="width:170px;flex:0 0 170px;box-sizing:border-box;border:1px solid #94a3b8;background:#f1f5f9;border-radius:3px;padding:3px 6px;font-size:9.5px;line-height:1.25;"><div style="font-weight:800;">${ord.customerName}</div><div style="display:flex;justify-content:space-between;font-weight:800;"><span>Serial: ${serialNum}</span><span>Code: ${tagCounter.toLocaleString('en-US')}${qty>1?` (${qi+1}/${qty})`:''}</span></div><div style="font-weight:800;">${toEnNum(ord.customerPhone)}</div>${item.tagNote ? `<div style="margin-top:2px;padding:1px 4px;background:#fef3c7;border:1px solid #f59e0b;border-radius:2px;font-weight:800;color:#78350f;font-size:8.5px;">🏷️ ${item.tagNote}</div>` : ''}</div>`; }).join('');
+        const cleanTagNote = [...new Set(String(item.tagNote || '').split(',').map((p) => p.trim()).filter(Boolean))].join(', ');
+        const smallTags = Array.from({ length: qty }).map((_, qi) => { tagCounter += 1; return `<div style="box-sizing:border-box;border:1px solid #94a3b8;background:#f1f5f9;border-radius:3px;padding:3px 6px;font-size:9.5px;line-height:1.25;"><div style="font-weight:800;">${ord.customerName}</div><div style="display:flex;justify-content:space-between;font-weight:800;"><span>Serial: ${serialNum}</span><span>Code: ${tagCounter.toLocaleString('en-US')}${qty>1?` (${qi+1}/${qty})`:''}</span></div><div style="font-weight:800;">${toEnNum(ord.customerPhone)}</div>${cleanTagNote ? `<div style="margin-top:2px;padding:1px 4px;background:#fef3c7;border:1px solid #f59e0b;border-radius:2px;font-weight:800;color:#78350f;font-size:8.5px;">🏷️ ${cleanTagNote}</div>` : ''}</div>`; }).join('');
         const me = Object.entries(item.measurements || {}).filter(([, v]) => v);
         const totalKFee = Number(item.karigorFee || 0);
         const baseKFee = Number(item.baseKarigorFee || totalKFee);
         const extraKFee = Math.max(0, Number(item.designKarigorExtra || 0));
         const kFeeLabel = extraKFee > 0 ? `${formatTkEn(baseKFee)} + ${formatTkEn(extraKFee)} = ${formatTkEn(totalKFee)}` : formatTkEn(totalKFee);
-        return `<div class="print-keep-together" style="border:1px solid #94a3b8;border-radius:5px;padding:5px 6px;background:#fff;break-inside:avoid;"><div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px;">${smallTags}</div><div style="display:flex;justify-content:space-between;border:1px solid #94a3b8;padding:2px 5px;font-size:9.5px;font-weight:800;background:#f8fafc;margin-bottom:3px;"><span>${item.name}</span><span>Serial: ${serialNum}</span><span>Delivery: ${toEnNum(formatDateNice(ord.deliveryDate))}</span><span>Qty: ${toEnNum(qty)}</span></div>${item.designNotes ? `<div style="border:1px solid #94a3b8;padding:2px 5px;font-size:9px;font-weight:700;margin-bottom:3px;">${item.name} ডিজাইন: ${item.designNotes}</div>` : ''}<div style="font-size:10px;font-weight:800;margin-bottom:3px;">Karigor Fee: ${kFeeLabel}</div><div style="display:flex;flex-wrap:wrap;align-items:center;gap:3px;font-size:9.5px;">${me.map(([k, v], mi) => `<div style="display:inline-flex;align-items:center;gap:3px;"><div style="text-align:center;padding:0 2px;"><div style="font-size:8.5px;font-weight:700;color:#334155;">${k}</div><div style="font-weight:800;font-size:10px;">${toEnNum(v)}</div></div>${mi < me.length - 1 ? `<span style="color:#475569;font-size:14px;transform:rotate(18deg);display:inline-block;">/</span>` : ''}</div>`).join('')}</div></div>`;
+        const cleanDesignNotes = String(item.designNotes || '').replace(/\(\s*\+?৳\s*[0-9০-৯,]+\s*\)/g, '').replace(/\s+,/g, ',').replace(/\s{2,}/g, ' ').trim();
+        return `<div class="print-keep-together" style="border:1px solid #94a3b8;border-radius:5px;padding:5px 6px;background:#fff;break-inside:avoid;"><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:4px;margin-bottom:4px;">${smallTags}</div><div style="display:flex;justify-content:space-between;border:1px solid #94a3b8;padding:2px 5px;font-size:9.5px;font-weight:800;background:#f8fafc;margin-bottom:3px;"><span>${item.name}</span><span>Serial: ${serialNum}</span><span>Delivery: ${toEnNum(formatDateNice(ord.deliveryDate))}</span><span>Qty: ${toEnNum(qty)}</span></div>${cleanDesignNotes ? `<div style="border:1px solid #94a3b8;padding:2px 5px;font-size:9px;font-weight:700;margin-bottom:3px;">${item.name} ডিজাইন: ${cleanDesignNotes}</div>` : ''}<div style="font-size:10px;font-weight:800;margin-bottom:3px;">Karigor Fee: ${kFeeLabel}</div><div style="display:flex;flex-wrap:wrap;align-items:center;gap:3px;font-size:9.5px;">${me.map(([k, v], mi) => `<div style="display:inline-flex;align-items:center;gap:3px;"><div style="text-align:center;padding:0 2px;"><div style="font-size:8.5px;font-weight:700;color:#334155;">${k}</div><div style="font-weight:800;font-size:10px;">${toEnNum(v)}</div></div>${mi < me.length - 1 ? `<span style="color:#475569;font-size:14px;transform:rotate(18deg);display:inline-block;">/</span>` : ''}</div>`).join('')}</div></div>`;
       };
       let sheetHtml = '', totalPagesCount = 1;
       if (karigorOnly) {
@@ -1180,53 +1183,246 @@
     }
     function updateDeliveryCheckoutTotals(id) {
       const o = state.orders.find((x) => x.id === id); if (!o) return;
-      const bd = calculateFinancials([o]).orderBreakdown[0], ed = Math.max(0, Number(document.getElementById('deliv-extra-disc')?.value || 0));
-      const n = document.getElementById('deliv-net-bill'), d = document.getElementById('deliv-live-due'), c = document.getElementById('deliv-collect-amt');
-      if (n) n.textContent = formatTk(Math.max(0, bd.netTotal - ed)); if (d) d.textContent = formatTk(Math.max(0, bd.due - ed)); if (c) c.value = Math.round(Math.max(0, bd.due - ed));
+      const bd = calculateFinancials([o]).orderBreakdown[0];
+      const subTotal = bd.subTailor + bd.subRetail;
+      const extraDisc = Math.max(0, Number(document.getElementById('deliv-extra-disc')?.value || 0));
+      const newNet = Math.max(0, subTotal - (Number(o.discount || 0) + extraDisc));
+      const newDue = Math.max(0, newNet - Number(o.paidAmount || 0));
+      const netEl = document.getElementById('deliv-net-bill');
+      const dueEl = document.getElementById('deliv-live-due');
+      const colEl = document.getElementById('deliv-collect-amt');
+      if (netEl) netEl.textContent = formatTk(newNet);
+      if (dueEl) dueEl.textContent = formatTk(newDue);
+      if (colEl) colEl.value = newDue;
     }
     function submitDeliveryCheckout(e, id) {
-      e.preventDefault(); const o = state.orders.find((x) => x.id === id); if (!o) return;
-      const ed = Math.max(0, Number(document.getElementById('deliv-extra-disc')?.value || 0)), col = Math.max(0, Number(document.getElementById('deliv-collect-amt')?.value || 0)), sms = Boolean(document.getElementById('deliv-send-sms')?.checked);
-      if (ed > 0) o.discount = Number(o.discount || 0) + ed; o.paidAmount = Number(o.paidAmount || 0) + col; o.status = 'Delivered';
-      const cust = state.customers.find((c) => c.phone === o.customerPhone); if (cust && (col > 0 || ed > 0)) cust.due = Math.max(0, Number(cust.due || 0) - col - ed);
-      persistState(id); if (sms) dispatchOrderSms(o, 'DELIVERED', false); closeModal(); showToast(`✓ ডেলিভারি সম্পন্ন!`, 'success'); renderApp();
+      e.preventDefault();
+      if (!hasPerm('delivery')) { showToast('⛔ আপনার ডেলিভারি দেওয়ার অনুমতি নেই!', 'warn'); return; }
+      const o = state.orders.find((x) => x.id === id); if (!o) return;
+      const oldBd = calculateFinancials([o]).orderBreakdown[0];
+      const extraDisc = Math.max(0, Number(document.getElementById('deliv-extra-disc')?.value || 0));
+      const collectAmt = Math.max(0, Number(document.getElementById('deliv-collect-amt')?.value || 0));
+      o.discount = Number(o.discount || 0) + extraDisc;
+      o.paidAmount = Number(o.paidAmount || 0) + collectAmt;
+      o.status = 'Delivered';
+      const newBd = calculateFinancials([o]).orderBreakdown[0];
+      const cust = state.customers.find((c) => c.phone === o.customerPhone);
+      if (cust) cust.due = Math.max(0, Number(cust.due || 0) - Math.max(0, oldBd.due - newBd.due));
+      const sendSms = Boolean(document.getElementById('deliv-send-sms')?.checked);
+      persistState(o.id); closeModal();
+      showToast(`📦 মেমো #${String(o.id).replace('ORD-', '')} ডেলিভারি সম্পন্ন হয়েছে!`, 'success');
+      if (sendSms) dispatchOrderSms(o, 'DELIVERED', false);
+      renderApp();
     }
-    function openDeleteOrderModal(id) { if (!requireMasterGuard('অর্ডার ডিলিট')) return; const o = state.orders.find((x) => x.id === id); if (!o) return; openModal(`<div class="px-5 py-4 border-b bg-rose-700 text-white flex justify-between items-center"><h3 class="text-sm font-extrabold">🗑️ অর্ডার ডিলিট — #${String(o.id).replace('ORD-','')}</h3><button type="button" onclick="closeModal()" class="text-white cursor-pointer">✕</button></div><div class="p-5 space-y-3 text-xs"><p class="font-bold">আপনি কি <b>${o.customerName}</b>-এর অর্ডারটি রিসাইকেল বিনে পাঠাতে চান?</p><div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border font-bold cursor-pointer">বাতিল</button><button type="button" onclick="confirmDeleteOrder('${o.id}')" class="px-5 py-2 rounded-xl bg-rose-700 text-white font-extrabold cursor-pointer">✓ হ্যাঁ, ডিলিট</button></div></div>`, 'max-w-sm'); }
-    function confirmDeleteOrder(id) { if (!requireMasterGuard('অর্ডার ডিলিট')) return; const i = state.orders.findIndex((x) => x.id === id); if (i === -1) return; const o = state.orders[i], bd = calculateFinancials([o]).orderBreakdown[0]; const c = state.customers.find((x) => x.phone === o.customerPhone); if (c && bd.due > 0) c.due = Math.max(0, Number(c.due || 0) - bd.due); (o.items || []).forEach((it) => { if (it.type !== 'tailor') { const inv = state.inventory.find((x) => x.id === it.refId); if (inv) inv.stock = Number(inv.stock || 0) + Number(it.qty || 1); } }); if (!Array.isArray(state.deletedOrders)) state.deletedOrders = []; state.deletedOrders.unshift({ ...o, deletedAt: new Date().toISOString() }); state.orders.splice(i, 1); if (cloudDb) cloudDb.collection('alkarim_erp_orders').doc(id).delete().catch(() => {}); persistState(); closeModal(); showToast('রিসাইকেল বিনে পাঠানো হয়েছে।', 'warn'); renderApp(); }
-    function openRecycleBinModal() { if (!requireMasterGuard('রিসাইকেল বিন')) return; const l = state.deletedOrders || []; openModal(`<div class="px-5 py-4 border-b royal-gradient text-white flex justify-between items-center"><h3 class="text-sm font-extrabold text-amber-300">🗑️ রিসাইকেল বিন (${toBnNum(l.length)} টি)</h3><button type="button" onclick="closeModal()" class="text-white cursor-pointer">✕</button></div><div class="p-4 space-y-2 max-h-[70vh] overflow-y-auto text-xs">${l.length===0?`<div class="py-8 text-center text-slate-400">খালি।</div>`:l.map((o)=>`<div class="p-3 rounded-xl bg-slate-50 border flex justify-between items-center"><div><b>#${String(o.id).replace('ORD-','')}</b> — ${o.customerName}</div><div class="flex gap-1.5"><button type="button" onclick="restoreDeletedOrder('${o.id}')" class="px-3 py-1 rounded bg-emerald-700 text-white font-bold cursor-pointer">♻️ রিস্টোর</button><button type="button" onclick="permanentlyDeleteOrder('${o.id}')" class="px-3 py-1 rounded bg-rose-600 text-white font-bold cursor-pointer">✕ স্থায়ী</button></div></div>`).join('')}</div>`, 'max-w-lg'); }
-    function restoreDeletedOrder(id) { if (!requireMasterGuard('রিস্টোর')) return; const i = (state.deletedOrders || []).findIndex((x) => x.id === id); if (i === -1) return; const o = { ...state.deletedOrders[i] }; delete o.deletedAt; state.deletedOrders.splice(i, 1); state.orders.unshift(o); const bd = calculateFinancials([o]).orderBreakdown[0], c = state.customers.find((x) => x.phone === o.customerPhone); if (c && bd.due > 0) c.due = Number(c.due || 0) + bd.due; persistState(id); showToast('♻️ রিস্টোর হয়েছে!', 'success'); openRecycleBinModal(); renderApp(); }
-    function permanentlyDeleteOrder(id) { if (!requireMasterGuard('স্থায়ী ডিলিট')) return; state.deletedOrders = (state.deletedOrders || []).filter((x) => x.id !== id); persistState(); showToast('স্থায়ীভাবে মুছে ফেলা হয়েছে।', 'warn'); openRecycleBinModal(); renderApp(); }
-
-    // ==========================================
-    // 10. EXPENSES, CUSTOMERS, SUPPLIERS, REPORTS & SETTINGS
-    // ==========================================
-    function renderExpenses() { if (!hasPerm('expenses')) return `<div class="p-6 rounded-2xl bg-rose-50 text-rose-800 text-xs font-extrabold text-center">⛔ অনুমতি নেই।</div>`; const tot = (state.expenses || []).reduce((s, x) => s + Number(x.amount || 0), 0); return `<div class="space-y-4"><div class="bg-white rounded-2xl p-4 border flex justify-between"><h2 class="text-base font-extrabold">💸 দৈনিক খরচ খাতা (মোট: ${formatTk(tot)})</h2><button type="button" onclick="openAddExpenseModal()" class="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-extrabold cursor-pointer">+ খরচ যোগ</button></div><div class="bg-white rounded-2xl border overflow-hidden"><table class="w-full text-left text-xs"><thead><tr class="bg-slate-50 border-b font-extrabold"><th class="p-3">তারিখ</th><th class="p-3">বিবরণ</th><th class="p-3 text-right">পরিমাণ</th><th class="p-3 text-right">ডিলিট</th></tr></thead><tbody class="divide-y">${(state.expenses||[]).map((e)=>`<tr><td class="p-3">${formatDateNice(e.date)}</td><td class="p-3 font-bold">${e.title}</td><td class="p-3 text-right font-extrabold text-rose-600">${formatTk(e.amount)}</td><td class="p-3 text-right">${isMasterAdmin()?`<button type="button" onclick="deleteExpenseRecord('${e.id}')" class="px-2 py-1 rounded bg-rose-50 text-rose-700 font-bold cursor-pointer">✕</button>`:'-'}</td></tr>`).join('')}</tbody></table></div></div>`; }
-    function openAddExpenseModal() { openModal(`<div class="px-5 py-4 border-b royal-gradient text-white flex justify-between items-center"><h3 class="text-sm font-extrabold text-amber-300">+ দৈনিক খরচ</h3><button type="button" onclick="closeModal()" class="text-white cursor-pointer">✕</button></div><form onsubmit="submitNewExpense(event)" class="p-5 space-y-3 text-xs"><div><label class="block font-bold mb-1">বিবরণ *</label><input id="exp-title" type="text" required class="w-full px-3 py-2 rounded-xl border font-bold" /></div><div><label class="block font-bold mb-1">টাকা (৳) *</label><input id="exp-amt" type="number" min="1" required class="w-full px-3 py-2 rounded-xl border font-extrabold" /></div><div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border font-bold cursor-pointer">বাতিল</button><button type="submit" class="px-5 py-2 rounded-xl bg-emerald-700 text-white font-extrabold cursor-pointer">✓ সেভ</button></div></form>`, 'max-w-sm'); }
-    function submitNewExpense(e) { e.preventDefault(); const t = document.getElementById('exp-title').value.trim(), a = Number(document.getElementById('exp-amt').value || 0); if (!t || a <= 0) return; state.expenses.unshift({ id: 'EXP-' + Date.now(), date: new Date().toISOString().split('T')[0], title: t, amount: a }); persistState(); closeModal(); showToast('খরচ সেভ হয়েছে!', 'success'); renderApp(); }
-    function deleteExpenseRecord(id) { if (!requireMasterGuard('খরচ ডিলিট')) return; state.expenses = state.expenses.filter((x) => x.id !== id); persistState(); renderApp(); }
-
+    function openDeleteOrderModal(id) {
+      if (!requireMasterGuard('অর্ডার ডিলিট')) return;
+      const o = state.orders.find((x) => x.id === id); if (!o) return;
+      openModal(`<div class="px-5 py-4 border-b bg-rose-700 text-white flex justify-between items-center"><h3 class="text-sm font-extrabold">🗑️ অর্ডার ডিলিট নিশ্চিত করুন</h3><button type="button" onclick="closeModal()" class="text-white cursor-pointer">✕</button></div><div class="p-5 space-y-3 text-xs"><p class="font-bold text-slate-700">আপনি কি মেমো <b>#${String(o.id).replace('ORD-', '')}</b> (${o.customerName}) রিসাইকেল বিনে পাঠাতে চান?</p><div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border font-bold cursor-pointer">বাতিল</button><button type="button" onclick="confirmDeleteOrderToBin('${o.id}')" class="px-5 py-2 rounded-xl bg-rose-700 text-white font-extrabold cursor-pointer">✓ হ্যাঁ, ডিলিট করুন</button></div></div>`, 'max-w-sm');
+    }
+    function confirmDeleteOrderToBin(id) {
+      if (!requireMasterGuard('অর্ডার ডিলিট')) return;
+      const idx = state.orders.findIndex((x) => x.id === id); if (idx === -1) return;
+      const ord = state.orders[idx];
+      const bd = calculateFinancials([ord]).orderBreakdown[0];
+      const cust = state.customers.find((c) => c.phone === ord.customerPhone);
+      if (cust) cust.due = Math.max(0, Number(cust.due || 0) - Number(bd.due || 0));
+      if (!Array.isArray(state.deletedOrders)) state.deletedOrders = [];
+      state.deletedOrders.unshift({ ...ord, deletedAt: new Date().toISOString() });
+      state.orders.splice(idx, 1);
+      if (cloudDb) cloudDb.collection('alkarim_erp_orders').doc(ord.id).delete().catch(() => {});
+      persistState(); closeModal(); showToast('অর্ডারটি রিসাইকেল বিনে পাঠানো হয়েছে।', 'warn'); renderApp();
+    }
+    function openRecycleBinModal() {
+      if (!requireMasterGuard('রিসাইকেল বিন দেখা')) return;
+      const list = Array.isArray(state.deletedOrders) ? state.deletedOrders : [];
+      openModal(`<div class="px-5 py-4 border-b royal-gradient text-white flex justify-between items-center"><h3 class="text-sm font-extrabold text-amber-300">🗑️ রিসাইকেল বিন (${toBnNum(list.length)} টি)</h3><button type="button" onclick="closeModal()" class="text-white cursor-pointer">✕</button></div><div class="p-4 space-y-2 max-h-[75vh] overflow-y-auto text-xs">${list.length === 0 ? `<div class="py-8 text-center text-slate-400 font-bold">রিসাইকেল বিন খালি।</div>` : list.map((o) => `<div class="p-3 rounded-xl bg-slate-50 border flex flex-wrap items-center justify-between gap-2"><div><span class="font-extrabold">#${String(o.id).replace('ORD-', '')}</span> — <b>${o.customerName}</b> (${o.customerPhone})<div class="text-[10px] text-slate-500">ডেলিভারি: ${formatDateNice(o.deliveryDate)}</div></div><div class="flex gap-1.5"><button type="button" onclick="restoreDeletedOrder('${o.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-700 text-white font-bold cursor-pointer">♻️ ফিরিয়ে আনুন</button><button type="button" onclick="permanentlyDeleteOrder('${o.id}')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold cursor-pointer">✕ স্থায়ীভাবে</button></div></div>`).join('')}</div>`, 'max-w-xl');
+    }
+    function restoreDeletedOrder(id) {
+      if (!requireMasterGuard('অর্ডার রিস্টোর')) return;
+      const idx = (state.deletedOrders || []).findIndex((x) => x.id === id); if (idx === -1) return;
+      const ord = state.deletedOrders[idx];
+      delete ord.deletedAt;
+      state.orders.unshift(ord);
+      state.deletedOrders.splice(idx, 1);
+      const bd = calculateFinancials([ord]).orderBreakdown[0];
+      const cust = state.customers.find((c) => c.phone === ord.customerPhone);
+      if (cust) cust.due = Number(cust.due || 0) + Number(bd.due || 0);
+      persistState(ord.id); showToast('♻️ অর্ডারটি ফিরিয়ে আনা হয়েছে!', 'success'); openRecycleBinModal(); renderApp();
+    }
+    function permanentlyDeleteOrder(id) {
+      if (!requireMasterGuard('স্থায়ীভাবে ডিলিট')) return;
+      state.deletedOrders = (state.deletedOrders || []).filter((x) => x.id !== id);
+      persistState(); showToast('অর্ডারটি স্থায়ীভাবে মুছে ফেলা হয়েছে।', 'warn'); openRecycleBinModal(); renderApp();
+    }
     function renderCustomers() {
-      if (!hasPerm('customers')) return `<div class="p-6 rounded-2xl bg-rose-50 text-rose-800 text-xs font-extrabold text-center">⛔ অনুমতি নেই।</div>`;
-      const q = normalizeSearchText(customerSearch), f = (state.customers || []).filter((c) => !q || normalizeSearchText([c.name, c.phone, c.address].join(' ')).includes(q));
-      return `<div class="space-y-4"><div class="bg-white rounded-2xl p-4 border flex flex-wrap justify-between gap-2"><div><h2 class="text-base font-extrabold">👥 কাস্টমার খাতা (${toBnNum(f.length)} জন)</h2></div><div class="flex gap-2"><button type="button" onclick="openBulkImportCustomersModal()" class="px-3.5 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs font-extrabold cursor-pointer">📋 + বাল্ক ইম্পোর্ট</button><input type="text" value="${escapeHtmlAttr(customerSearch)}" oninput="customerSearch=this.value; renderApp();" placeholder="খুঁজুন..." class="px-3 py-2 rounded-xl border text-xs font-bold" /></div></div><div class="bg-white rounded-2xl border overflow-hidden"><div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead><tr class="bg-slate-50 border-b font-extrabold"><th class="p-3">নাম</th><th class="p-3">মোবাইল</th><th class="p-3 text-right">বকেয়া</th><th class="p-3 text-right">অ্যাকশন</th></tr></thead><tbody class="divide-y">${f.map((c)=>`<tr><td class="p-3 font-extrabold text-emerald-900 cursor-pointer" onclick="openCustomerHistoryModal('${c.phone}')">${c.name}</td><td class="p-3 font-bold">${c.phone}</td><td class="p-3 text-right font-extrabold ${Number(c.due||0)>0?'text-rose-600':'text-emerald-700'}">${formatTk(c.due||0)}</td><td class="p-3 text-right"><button type="button" onclick="openCustomerHistoryModal('${c.phone}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 font-extrabold cursor-pointer">📏 মাপ</button> ${Number(c.due||0)>0?`<button type="button" onclick="openCustomerDueCollectModal('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-700 text-white font-extrabold cursor-pointer">৳ আদায়</button>`:''}</td></tr>`).join('')}</tbody></table></div></div></div>`;
-    }
-    function openBulkImportCustomersModal() { openModal(`<div class="px-5 py-4 border-b royal-gradient text-white flex justify-between items-center"><h3 class="text-sm font-extrabold text-amber-300">📋 কাস্টমার বাল্ক ইম্পোর্ট</h3><button type="button" onclick="closeModal()" class="text-white cursor-pointer">✕</button></div><form onsubmit="submitBulkImportCustomers(event)" class="p-5 space-y-3 text-xs"><textarea id="bulk-cust-input" rows="7" required placeholder="Rahim Uddin, 01711223344" class="w-full p-3 rounded-xl border-2 border-emerald-400 font-bold"></textarea><div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border font-bold cursor-pointer">বাতিল</button><button type="submit" class="px-5 py-2 rounded-xl bg-emerald-700 text-white font-extrabold cursor-pointer">✓ ইম্পোর্ট</button></div></form>`, 'max-w-lg'); }
-    function submitBulkImportCustomers(e) { e.preventDefault(); const raw = document.getElementById('bulk-cust-input').value.trim(); let added = 0; const ex = new Set(state.customers.map((c) => toEnNum(c.phone || '').replace(/\D/g, ''))); raw.split(/\r?\n/).forEach((l) => { const p = l.split(/[,\t]+/).map((x) => x.trim()).filter(Boolean); let n = '', ph = ''; if (p.length >= 2) { n = p[0]; ph = toEnNum(p[1]).replace(/\D/g, ''); } if (ph.length >= 10 && !ex.has(ph)) { ex.add(ph); state.customers.unshift({ id: 'CUST-' + Date.now() + Math.floor(Math.random()*999), name: n || 'Customer', phone: ph, address: '', due: 0 }); added++; } }); persistState(); closeModal(); showToast(`✓ ${toBnNum(added)} জন যুক্ত হয়েছে!`, 'success'); renderApp(); }
-    function openCustomerHistoryModal(phone) {
-      const cust = state.customers.find((c) => c.phone === phone);
-      const custOrders = state.orders.filter((o) => o.customerPhone === phone);
-      const fin = calculateFinancials(custOrders);
-      const currentDue = Number(cust?.due ?? fin.totalDue);
-      openModal(`
-        <div class="px-5 py-4 border-b royal-gradient text-white flex justify-between items-center"><div><h3 class="text-sm font-extrabold text-amber-300">👤 ${cust?.name || phone} — মাপ ও লেনদেনের হিসাব</h3><p class="text-[11px] text-emerald-200">মোট অর্ডার: ${toBnNum(custOrders.length)} টি • মোবাইল: ${phone} ${cust?.address ? '• ' + cust.address : ''}</p></div><button type="button" onclick="closeModal()" class="text-white cursor-pointer">✕</button></div>
-        <div class="p-5 space-y-4 max-h-[78vh] overflow-y-auto text-xs">
-          <div class="grid grid-cols-3 gap-2"><div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center"><div class="text-[10px] font-bold text-slate-500">মোট বিল</div><div class="text-sm font-extrabold text-slate-900 mt-0.5">${formatTk(fin.tailorGross + fin.retailGross)}</div></div><div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-center"><div class="text-[10px] font-bold text-emerald-700">মোট জমা</div><div class="text-sm font-extrabold text-emerald-800 mt-0.5">${formatTk(fin.totalCollected)}</div></div><div class="p-3 rounded-xl ${currentDue > 0 ? 'bg-rose-50 border-rose-200' : 'bg-emerald-50 border-emerald-200'} border text-center"><div class="text-[10px] font-bold ${currentDue > 0 ? 'text-rose-700' : 'text-emerald-700'}">বর্তমান বকেয়া</div><div class="text-sm font-extrabold ${currentDue > 0 ? 'text-rose-700' : 'text-emerald-800'} mt-0.5">${formatTk(currentDue)}</div></div></div>
-          ${currentDue > 0 && cust ? `<div class="flex justify-end"><button type="button" onclick="closeModal(); openCustomerDueCollectModal('${cust.id}');" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold cursor-pointer">৳ বকেয়া আদায় করুন</button></div>` : ''}
-          <div class="space-y-3"><div class="font-extrabold text-slate-800 border-b pb-1.5">📏 পূর্বের সব অর্ডার, মাপ ও লেনদেন</div>${custOrders.length === 0 ? `<div class="text-center text-slate-400 py-6">কোনো অর্ডার ইতিহাস পাওয়া যায়নি।</div>` : custOrders.map((o) => { const bd = calculateFinancials([o]).orderBreakdown[0]; return `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5"><div class="flex flex-wrap justify-between items-center gap-2 font-extrabold"><span class="text-emerald-900">মেমো #${o.id.replace('ORD-', '')} (${formatDateNice(o.orderDate)})</span><div class="flex gap-1.5"><button type="button" onclick="cloneOrderToNewOrder('${o.id}')" class="px-2.5 py-1 rounded-lg bg-teal-600 text-white text-[11px] cursor-pointer">♻️ ক্লোন</button><button type="button" onclick="closeModal(); printOrderMemo('${o.id}');" class="px-2.5 py-1 rounded-lg bg-slate-900 text-amber-300 text-[11px] cursor-pointer">🖨️ মেমো</button></div></div><div class="text-[11px] font-bold text-slate-600">বিল: <span class="text-slate-900">${formatTk(bd.netTotal)}</span> • জমা: <span class="text-emerald-700">${formatTk(o.paidAmount)}</span> • বাকি: <span class="${bd.due > 0 ? 'text-rose-600' : 'text-emerald-700'}">${formatTk(bd.due)}</span></div>${(o.items || []).map((it) => `<div class="pl-2.5 border-l-2 border-emerald-500 mt-1"><div class="font-bold text-slate-900">${it.name} (x${toBnNum(it.qty)}) — ${formatTk(Number(it.price||0)*Number(it.qty||1))}</div>${it.type === 'tailor' ? `<div class="text-[11px] text-slate-600">${Object.entries(it.measurements || {}).filter(([,v])=>v).map(([k,v])=>`${k}: ${v}`).join(', ') || 'মাপ দেওয়া নেই'}</div>` : ''}${it.designNotes ? `<div class="text-[10px] font-bold text-emerald-800">ডিজাইন: ${it.designNotes}</div>` : ''}</div>`).join('')}</div>`; }).join('')}</div>
+      if (!hasPerm('customers')) return `<div class="p-6 rounded-2xl bg-rose-50 text-rose-800 text-xs font-extrabold text-center">⛔ আপনার কাস্টমার খাতা দেখার অনুমতি নেই।</div>`;
+      const q = normalizeSearchText(customerSearch);
+      const list = (state.customers || []).filter((c) => !q || normalizeSearchText([c.name, c.phone, c.address].join(' ')).includes(q));
+      const totalDue = list.reduce((s, c) => s + Number(c.due || 0), 0);
+      return `
+        <div class="space-y-4">
+          <div class="bg-white rounded-2xl p-4 border flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div><h2 class="text-base font-extrabold text-slate-900">👥 কাস্টমার খাতা (${toBnNum(list.length)} জন)</h2><p class="text-slate-500">মোট বকেয়া: <b class="text-rose-600">${formatTk(totalDue)}</b></p></div>
+            <div class="flex flex-wrap gap-2">
+              <input type="text" value="${escapeHtmlAttr(customerSearch)}" oninput="customerSearch=this.value; renderApp();" placeholder="নাম বা মোবাইল নম্বর..." class="px-3 py-2 rounded-xl border font-bold outline-none focus:border-emerald-600" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+            ${list.length === 0 ? `<div class="col-span-full bg-white rounded-2xl p-8 text-center text-slate-400 border">কোনো কাস্টমার পাওয়া যায়নি।</div>` : list.map((c) => {
+              const ordsCount = (state.orders || []).filter((o) => o.customerPhone === c.phone).length;
+              return `<div class="bg-white rounded-2xl p-4 border space-y-2.5">
+                <div class="flex justify-between items-start gap-2">
+                  <button type="button" onclick="openCustomerHistoryModal('${escapeHtmlAttr(c.phone)}')" class="text-left min-w-0 flex-1 cursor-pointer">
+                    <div class="font-extrabold text-sm text-emerald-900 hover:underline truncate">${c.name}</div>
+                    <div class="text-slate-600 font-bold">📞 ${c.phone || '-'}</div>
+                    ${c.address ? `<div class="text-[11px] text-slate-500 truncate">${c.address}</div>` : ''}
+                  </button>
+                  <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-extrabold text-[10px] shrink-0">${toBnNum(ordsCount)} অর্ডার</span>
+                </div>
+                <div class="flex items-center justify-between pt-2 border-t">
+                  <span class="font-extrabold ${Number(c.due || 0) > 0 ? 'text-rose-600' : 'text-emerald-700'}">বাকি: ${formatTk(c.due || 0)}</span>
+                  <div class="flex gap-1.5">
+                    <button type="button" onclick="openCustomerHistoryModal('${escapeHtmlAttr(c.phone)}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">হিস্ট্রি</button>
+                    ${Number(c.due || 0) > 0 ? `<button type="button" onclick="openCustomerDueCollectModal('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-700 text-white font-extrabold cursor-pointer">৳ আদায়</button>` : ''}
+                  </div>
+                </div>
+              </div>`;
+            }).join('')}
+          </div>
         </div>
-      `, 'max-w-lg');
+      `;
     }
-    function openCustomerDueCollectModal(id) { const c = state.customers.find((x) => x.id === id); if (!c) return; openModal(`<div class="px-5 py-4 border-b royal-gradient text-white flex justify-between items-center"><h3 class="text-sm font-extrabold text-amber-300">৳ বকেয়া আদায় — ${c.name}</h3><button type="button" onclick="closeModal()" class="text-white cursor-pointer">✕</button></div><form onsubmit="submitCustomerDueCollection(event,'${c.id}')" class="p-5 space-y-3 text-xs"><input id="cust-due-pay" type="number" min="1" value="${c.due||0}" required class="w-full px-3 py-2 rounded-xl border-2 border-emerald-500 font-extrabold" /><button type="submit" class="w-full py-2 rounded-xl bg-emerald-700 text-white font-extrabold cursor-pointer">✓ আদায় নিশ্চিত</button></form>`, 'max-w-sm'); }
+    function openCustomerHistoryModal(phone) {
+      const cust = (state.customers || []).find((c) => c.phone === phone) || { name: phone, phone, address: '', due: 0 };
+      const ords = (state.orders || []).filter((o) => o.customerPhone === phone);
+      const fin = calculateFinancials(ords);
+      const totalBill = fin.orderBreakdown.reduce((s, x) => s + x.netTotal, 0);
+      openModal(`
+        <div class="px-5 py-4 border-b royal-gradient text-white flex justify-between items-center">
+          <div><h3 class="text-sm sm:text-base font-extrabold text-amber-300">👤 ${cust.name} — সম্পূর্ণ হিস্ট্রি</h3><p class="text-[11px] text-emerald-200">📞 ${cust.phone} ${cust.address ? '• ' + cust.address : ''}</p></div>
+          <button type="button" onclick="closeModal()" class="text-white cursor-pointer">✕</button>
+        </div>
+        <div class="p-4 sm:p-5 space-y-3 max-h-[80vh] overflow-y-auto text-xs">
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="p-2.5 rounded-xl bg-slate-50 border"><div class="text-[10px] text-slate-500 font-bold">মোট বিল</div><div class="text-sm font-extrabold">${formatTk(totalBill)}</div></div>
+            <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200"><div class="text-[10px] text-emerald-700 font-bold">মোট জমা</div><div class="text-sm font-extrabold text-emerald-800">${formatTk(fin.totalCollected)}</div></div>
+            <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200"><div class="text-[10px] text-rose-700 font-bold">বর্তমান বাকি</div><div class="text-sm font-extrabold text-rose-700">${formatTk(cust.due || fin.totalDue)}</div></div>
+          </div>
+          ${cust.id && Number(cust.due || 0) > 0 ? `<button type="button" onclick="openCustomerDueCollectModal('${cust.id}')" class="w-full py-2 rounded-xl bg-emerald-700 text-white font-extrabold cursor-pointer">৳ বকেয়া আদায় করুন (পুরো বা আংশিক)</button>` : ''}
+          <div class="space-y-2.5">
+            ${ords.length === 0 ? `<div class="py-8 text-center text-slate-400 font-bold">কোনো অর্ডার পাওয়া যায়নি।</div>` : ords.map((o) => {
+              const bd = calculateFinancials([o]).orderBreakdown[0];
+              return `<div class="p-3 rounded-xl bg-slate-50 border space-y-2">
+                <div class="flex flex-wrap justify-between items-center gap-2 border-b pb-1.5">
+                  <div><span class="px-2 py-0.5 rounded bg-slate-900 text-amber-300 font-extrabold">#${String(o.id).replace('ORD-', '')}</span> <span class="font-bold ml-1">${formatDateNice(o.orderDate)}</span> • <span class="text-emerald-800 font-bold">${o.status}</span></div>
+                  <div class="flex gap-1.5">
+                    <button type="button" onclick="cloneOrderToNewOrder('${o.id}')" class="px-2 py-1 rounded bg-teal-600 text-white font-bold text-[10px] cursor-pointer">♻️ ক্লোন</button>
+                    <button type="button" onclick="closeModal(); printOrderMemo('${o.id}');" class="px-2 py-1 rounded bg-slate-900 text-amber-300 font-bold text-[10px] cursor-pointer">🖨️ মেমো</button>
+                  </div>
+                </div>
+                <div class="space-y-1">${(o.items || []).map((it) => {
+                  const me = Object.entries(it.measurements || {}).filter(([, v]) => String(v || '').trim() !== '').map(([k, v]) => `${k}: ${v}`).join(', ');
+                  return `<div class="bg-white p-2 rounded-lg border"><div class="flex justify-between font-extrabold"><span>${it.name} (x${toBnNum(it.qty)})</span><span>${formatTk(Number(it.price || 0) * Number(it.qty || 1))}</span></div>${me ? `<div class="text-[10px] text-slate-600 mt-0.5">📏 ${me}</div>` : ''}${it.designNotes ? `<div class="text-[10px] text-emerald-800 mt-0.5">🎨 ${it.designNotes}</div>` : ''}</div>`;
+                }).join('')}</div>
+                <div class="flex justify-between text-[11px] font-bold pt-1"><span>বিল: <b>${formatTk(bd.netTotal)}</b></span><span class="text-emerald-700">জমা: <b>${formatTk(o.paidAmount)}</b></span><span class="${bd.due > 0 ? 'text-rose-600' : 'text-emerald-700'}">বাকি: <b>${formatTk(bd.due)}</b></span></div>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>
+      `, 'max-w-2xl');
+    }
+    function renderExpenses() {
+      if (!hasPerm('expenses')) return `<div class="p-6 rounded-2xl bg-rose-50 text-rose-800 text-xs font-extrabold text-center">⛔ আপনার দৈনিক খরচ দেখার অনুমতি নেই।</div>`;
+      const list = state.expenses || [];
+      const total = list.reduce((s, e) => s + Number(e.amount || 0), 0);
+      return `
+        <div class="space-y-4">
+          <div class="bg-white rounded-2xl p-4 border flex flex-wrap justify-between items-center gap-2">
+            <div><h2 class="text-base font-extrabold text-slate-900">💸 দৈনিক খরচ খাতা</h2><p class="text-xs text-slate-500">সর্বমোট খরচ: <b class="text-rose-600">${formatTk(total)}</b></p></div>
+          </div>
+          <form onsubmit="submitNewExpense(event)" class="bg-white rounded-2xl p-4 border grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
+            <input id="exp-date" type="date" value="${new Date().toISOString().split('T')[0]}" required class="px-3 py-2 rounded-xl border font-bold" />
+            <input id="exp-title" type="text" required placeholder="খরচের বিবরণ (যেমন: কারেন্ট বিল, নাস্তা) *" class="sm:col-span-2 px-3 py-2 rounded-xl border font-bold" />
+            <div class="flex gap-2">
+              <input id="exp-amt" type="number" min="1" required placeholder="টাকা *" class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-emerald-400 font-extrabold" />
+              <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-700 text-white font-extrabold cursor-pointer">যোগ</button>
+            </div>
+          </form>
+          <div class="bg-white rounded-2xl border overflow-hidden">
+            <table class="w-full text-left text-xs">
+              <thead><tr class="bg-slate-50 border-b font-extrabold"><th class="p-3">তারিখ</th><th class="p-3">বিবরণ</th><th class="p-3 text-right">টাকা</th>${isMasterAdmin() ? `<th class="p-3 text-right">ডিলিট</th>` : ''}</tr></thead>
+              <tbody class="divide-y">${list.length === 0 ? `<tr><td colspan="4" class="p-6 text-center text-slate-400">কোনো খরচ এন্ট্রি নেই।</td></tr>` : list.map((e) => `<tr><td class="p-3 font-bold">${formatDateNice(e.date)}</td><td class="p-3 font-extrabold">${e.title}</td><td class="p-3 text-right font-extrabold text-rose-600">${formatTk(e.amount)}</td>${isMasterAdmin() ? `<td class="p-3 text-right"><button type="button" onclick="deleteExpenseItem('${e.id}')" class="px-2 py-1 rounded bg-rose-50 text-rose-700 font-bold cursor-pointer">✕</button></td>` : ''}</tr>`).join('')}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+    function submitNewExpense(e) {
+      e.preventDefault();
+      if (!hasPerm('expenses')) return;
+      const date = document.getElementById('exp-date')?.value || new Date().toISOString().split('T')[0];
+      const title = (document.getElementById('exp-title')?.value || '').trim();
+      const amount = Math.max(0, Number(document.getElementById('exp-amt')?.value || 0));
+      if (!title || amount <= 0) return;
+      if (!Array.isArray(state.expenses)) state.expenses = [];
+      state.expenses.unshift({ id: 'EXP-' + Date.now(), date, title, amount });
+      persistState(); showToast('খরচ সফলভাবে যুক্ত হয়েছে!', 'success'); renderApp();
+    }
+    function deleteExpenseItem(id) {
+      if (!requireMasterGuard('খরচ ডিলিট')) return;
+      state.expenses = (state.expenses || []).filter((e) => e.id !== id);
+      persistState(); showToast('খরচটি মুছে ফেলা হয়েছে।', 'warn'); renderApp();
+    }
+    function openCustomerDueCollectModal(id) {
+      const c = state.customers.find((x) => x.id === id);
+      if (!c) return;
+      const totalDue = Number(c.due || 0);
+      openModal(`
+        <div class="px-5 py-4 border-b royal-gradient text-white flex justify-between items-center">
+          <div>
+            <h3 class="text-sm font-extrabold text-amber-300">৳ বকেয়া আদায় — ${c.name}</h3>
+            <p class="text-[11px] text-emerald-200">মোট বকেয়া: ${formatTk(totalDue)} (পুরো বা আংশিক যেকোনো পরিমাণ জমা নিন)</p>
+          </div>
+          <button type="button" onclick="closeModal()" class="text-white cursor-pointer">✕</button>
+        </div>
+        <form onsubmit="submitCustomerDueCollection(event,'${c.id}')" class="p-5 space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-2 text-center">
+            <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200">
+              <div class="text-[10px] font-bold text-rose-700">বর্তমান মোট বকেয়া</div>
+              <div class="text-sm font-extrabold text-rose-700 mt-0.5">${formatTk(totalDue)}</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">
+              <div class="text-[10px] font-bold text-emerald-700">জমার পর অবশিষ্ট বাকি</div>
+              <div id="cust-due-rem-preview" class="text-sm font-extrabold text-emerald-800 mt-0.5">${formatTk(0)}</div>
+            </div>
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="font-bold text-slate-700">জমার পরিমাণ (৳) *</label>
+              <div class="flex gap-1">
+                <button type="button" onclick="setCustDueQuickAmt(${Math.round(totalDue / 2)}, ${totalDue})" class="px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-[10px] cursor-pointer">অর্ধেক</button>
+                <button type="button" onclick="setCustDueQuickAmt(${totalDue}, ${totalDue})" class="px-2 py-0.5 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-extrabold text-[10px] cursor-pointer">পুরোটা</button>
+              </div>
+            </div>
+            <input id="cust-due-pay" type="number" min="1" max="${totalDue > 0 ? totalDue : ''}" value="${totalDue}" required oninput="updateCustDueRemPreview(${totalDue})" class="w-full px-3 py-2.5 rounded-xl border-2 border-emerald-500 font-extrabold text-base outline-none" />
+          </div>
+          <div class="flex justify-end gap-2 pt-1">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border font-bold cursor-pointer">বাতিল</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold cursor-pointer">✓ আদায় নিশ্চিত করুন</button>
+          </div>
+        </form>
+      `, 'max-w-sm');
+    }
+    function setCustDueQuickAmt(amt, totalDue) {
+      const inp = document.getElementById('cust-due-pay');
+      if (inp) inp.value = amt;
+      updateCustDueRemPreview(totalDue);
+    }
+    function updateCustDueRemPreview(totalDue) {
+      const pay = Math.max(0, Number(document.getElementById('cust-due-pay')?.value || 0));
+      const el = document.getElementById('cust-due-rem-preview');
+      if (el) el.textContent = formatTk(Math.max(0, totalDue - pay));
+    }
     function submitCustomerDueCollection(e, id) { e.preventDefault(); const c = state.customers.find((x) => x.id === id), a = Number(document.getElementById('cust-due-pay').value || 0); if (!c || a <= 0) return; c.due = Math.max(0, Number(c.due || 0) - a); let r = a; state.orders.forEach((o) => { if (r > 0 && o.customerPhone === c.phone) { const bd = calculateFinancials([o]).orderBreakdown[0]; if (bd.due > 0) { const ap = Math.min(r, bd.due); o.paidAmount = Number(o.paidAmount || 0) + ap; r -= ap; } } }); persistState(); closeModal(); showToast(`${formatTk(a)} আদায় সম্পন্ন!`, 'success'); renderApp(); }
 
     function renderPurchasesAndSuppliers() {
@@ -1543,7 +1739,70 @@
         return `<div class="space-y-4">${backHeader}<div id="report-printable-body" class="space-y-4"><div class="grid grid-cols-2 gap-3 text-xs"><div class="bg-white rounded-2xl p-4 border"><div class="text-slate-500 font-bold">মোট ক্রয় (${periodLabel})</div><div class="text-xl font-extrabold text-slate-900 mt-1">${formatTk(pTotal)}</div></div><div class="bg-rose-50 rounded-2xl p-4 border border-rose-200"><div class="text-rose-700 font-bold">ক্রয় বাবদ বাকি</div><div class="text-xl font-extrabold text-rose-800 mt-1">${formatTk(pDue)}</div></div></div><div class="bg-white rounded-2xl border overflow-hidden"><table class="w-full text-left text-xs"><thead><tr class="bg-slate-50 border-b font-extrabold"><th class="p-3">তারিখ</th><th class="p-3">মহাজন ও পণ্য</th><th class="p-3 text-right">মোট বিল</th><th class="p-3 text-right">বাকি</th></tr></thead><tbody class="divide-y">${fp.length === 0 ? `<tr><td colspan="4" class="p-6 text-center text-slate-400">কোনো ক্রয় তথ্য নেই।</td></tr>` : fp.map((p) => `<tr><td class="p-3">${formatDateNice(p.date)}</td><td class="p-3 font-bold">${p.supplierName} — ${p.itemName} (${toBnNum(p.qty)})</td><td class="p-3 text-right font-extrabold">${formatTk(p.total)}</td><td class="p-3 text-right text-rose-600 font-extrabold">${formatTk(p.due)}</td></tr>`).join('')}</tbody></table></div></div></div>`;
       }
       if (activeReportCategory === 'CASHFLOW') return `<div class="space-y-4">${backHeader}<div id="report-printable-body" class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs"><div class="bg-emerald-50 rounded-2xl p-4 border"><div class="font-bold text-emerald-800">নগদ জমা</div><div class="text-2xl font-extrabold mt-1">${formatTk(fin.totalCollected)}</div></div><div class="bg-rose-50 rounded-2xl p-4 border"><div class="font-bold text-rose-800">দৈনিক খরচ</div><div class="text-2xl font-extrabold mt-1">${formatTk(totalExp)}</div></div><div class="bg-slate-900 text-amber-300 rounded-2xl p-4"><div class="font-bold">হাতে থাকা নিট নগদ</div><div class="text-2xl font-extrabold mt-1">${formatTk(fin.totalCollected - totalExp)}</div></div></div></div>`;
-      if (activeReportCategory === 'DUE') { const cd = state.customers.filter((c) => Number(c.due || 0) > 0), sd = state.suppliers.filter((s) => Number(s.due || 0) > 0); return `<div class="space-y-4">${backHeader}<div id="report-printable-body" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs"><div class="bg-white rounded-2xl border p-4"><div class="font-extrabold text-rose-700 border-b pb-2 mb-2">কাস্টমার বাকি (${formatTk(cd.reduce((s,c)=>s+Number(c.due||0),0))})</div>${cd.map((c)=>`<div class="flex justify-between py-1 border-b"><span>${c.name}</span><b>${formatTk(c.due)}</b></div>`).join('')||'নেই'}</div><div class="bg-white rounded-2xl border p-4"><div class="font-extrabold text-amber-800 border-b pb-2 mb-2">মহাজন বাকি (${formatTk(sd.reduce((s,x)=>s+Number(x.due||0),0))})</div>${sd.map((s)=>`<div class="flex justify-between py-1 border-b"><span>${s.name}</span><b>${formatTk(s.due)}</b></div>`).join('')||'নেই'}</div></div></div>`; }
+      if (activeReportCategory === 'DUE') {
+        const dq = normalizeSearchText(dueReportSearch);
+        const cd = state.customers.filter((c) => Number(c.due || 0) > 0 && (!dq || normalizeSearchText([c.name, c.phone, c.address].join(' ')).includes(dq)));
+        const sd = state.suppliers.filter((s) => Number(s.due || 0) > 0 && (!dq || normalizeSearchText([s.name, s.phone, s.address].join(' ')).includes(dq)));
+        const totalCustDue = cd.reduce((s, c) => s + Number(c.due || 0), 0);
+        const totalSupDue = sd.reduce((s, x) => s + Number(x.due || 0), 0);
+        return `
+          <div class="space-y-4">
+            ${backHeader}
+            <div class="bg-white rounded-2xl p-3 border border-slate-200 flex flex-wrap items-center gap-2 text-xs">
+              <input type="text" value="${escapeHtmlAttr(dueReportSearch)}" oninput="dueReportSearch=this.value; renderApp();" placeholder="🔎 কাস্টমারের নাম, মোবাইল নম্বর বা মহাজনের নাম লিখে খুঁজুন..." class="flex-1 min-w-[220px] px-3.5 py-2 rounded-xl border border-emerald-400 font-bold outline-none focus:border-emerald-700" />
+              ${dueReportSearch ? `<button type="button" onclick="dueReportSearch=''; renderApp();" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">✕ ক্লিয়ার</button>` : ''}
+            </div>
+            <div id="report-printable-body" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+                <div class="font-extrabold text-rose-700 border-b pb-2 flex justify-between items-center">
+                  <span>কাস্টমার বাকি (${toBnNum(cd.length)} জন)</span>
+                  <span class="text-sm">${formatTk(totalCustDue)}</span>
+                </div>
+                <div class="divide-y">
+                  ${cd.length === 0 ? `<div class="py-6 text-center text-slate-400 font-bold">কোনো কাস্টমার বাকি পাওয়া যায়নি।</div>` : cd.map((c, idx) => `
+                    <div class="py-2.5 flex items-center justify-between gap-2">
+                      <button type="button" onclick="openCustomerHistoryModal('${escapeHtmlAttr(c.phone)}')" class="flex items-start gap-2 text-left min-w-0 flex-1 hover:bg-emerald-50/60 p-1 -m-1 rounded-lg transition cursor-pointer" title="বিস্তারিত অর্ডার ও লেনদেন দেখুন">
+                        <span class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 font-extrabold text-[10px] shrink-0">${toBnNum(idx + 1)}</span>
+                        <span class="min-w-0">
+                          <span class="block font-extrabold text-emerald-900 underline decoration-emerald-300 truncate">${c.name}</span>
+                          <span class="block text-[11px] font-bold text-slate-500">${c.phone || '-'}</span>
+                        </span>
+                      </button>
+                      <div class="flex items-center gap-2 shrink-0">
+                        <b class="text-rose-600">${formatTk(c.due)}</b>
+                        <button type="button" onclick="openCustomerDueCollectModal('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold cursor-pointer">৳ আদায়</button>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+              <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+                <div class="font-extrabold text-amber-800 border-b pb-2 flex justify-between items-center">
+                  <span>মহাজন বাকি (${toBnNum(sd.length)} জন)</span>
+                  <span class="text-sm">${formatTk(totalSupDue)}</span>
+                </div>
+                <div class="divide-y">
+                  ${sd.length === 0 ? `<div class="py-6 text-center text-slate-400 font-bold">কোনো মহাজন বাকি পাওয়া যায়নি।</div>` : sd.map((s, idx) => `
+                    <div class="py-2.5 flex items-center justify-between gap-2">
+                      <div class="flex items-start gap-2 min-w-0 flex-1">
+                        <span class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 font-extrabold text-[10px] shrink-0">${toBnNum(idx + 1)}</span>
+                        <div class="min-w-0">
+                          <div class="font-extrabold text-slate-900 truncate">${s.name}</div>
+                          <div class="text-[11px] font-bold text-slate-500">${s.phone || '-'}</div>
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-2 shrink-0">
+                        <b class="text-amber-800">${formatTk(s.due)}</b>
+                        <button type="button" onclick="openPaySupplierModal('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold cursor-pointer">৳ পরিশোধ</button>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
       const tabLabels = { TAILOR:{icon:'✂️',title:'টেইলার্স মজুরি লাভ'}, RETAIL:{icon:'🧵',title:'ফেব্রিক্স ও প্রোডাক্ট লাভ'}, PARTNERS:{icon:'🤝',title:'৩ পার্টনারের লভ্যাংশ'}, SUMMARY:{icon:'📋',title:'পূর্ণাঙ্গ সারসংক্ষেপ'} };
       const retailDetailHtml = (() => {
         const soldRetailItems = [];
