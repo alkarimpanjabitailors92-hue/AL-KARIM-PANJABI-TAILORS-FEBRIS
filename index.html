@@ -694,6 +694,19 @@
       return false;
     }
 
+    function toggleRolePermission(role, key, checked) {
+      if (!requireMasterGuard('পারমিশন পরিবর্তন')) {
+        renderApp();
+        return;
+      }
+      if (!state.rolePermissions) state.rolePermissions = JSON.parse(JSON.stringify(DEFAULT_PERMISSIONS));
+      if (!state.rolePermissions[role]) state.rolePermissions[role] = {};
+      state.rolePermissions[role][key] = Boolean(checked);
+      persistState();
+      showToast('✓ পারমিশন সফলভাবে আপডেট ও সেভ হয়েছে!', 'success');
+      renderApp();
+    }
+
     function requireMasterGuard(actionLabel) {
       if (!isMasterAdmin()) { showToast(`⛔ শুধুমাত্র মাস্টার অ্যাডমিন ${actionLabel} করতে পারবেন!`, 'warn'); return false; }
       return true;
@@ -2687,70 +2700,169 @@
       if (!hasPerm('delivery')) { showToast('⛔ আপনার ডেলিভারি দেওয়ার অনুমতি নেই!', 'warn'); return; }
       const ord = state.orders.find((o) => o.id === orderId); if (!ord) return;
       const bd = calculateFinancials([ord]).orderBreakdown[0];
-      openModal(`<div class="px-5 py-4 border-b royal-gradient text-white flex justify-between items-center"><div><h3 class="text-sm font-extrabold text-amber-300">📦 ডেলিভারি চেকআউট — মেমো #${String(ord.id || '').replace('ORD-', '')}</h3><p class="text-[11px] text-emerald-200">${ord.customerName} (${ord.customerPhone})</p></div><button type="button" onclick="closeModal()" class="text-white cursor-pointer">✕</button></div><form onsubmit="submitDeliveryCheckout(event, '${ord.id}')" class="p-5 space-y-3 text-xs"><div class="grid grid-cols-3 gap-2 text-center"><div class="p-2 rounded-xl bg-slate-50 border"><div class="text-[10px] text-slate-500 font-bold">মোট বিল</div><div class="font-extrabold">${formatTk(bd.netTotal)}</div></div><div class="p-2 rounded-xl bg-emerald-50 border border-emerald-200"><div class="text-[10px] text-emerald-700 font-bold">আগের জমা</div><div class="font-extrabold text-emerald-800">${formatTk(ord.paidAmount)}</div></div><div class="p-2 rounded-xl bg-rose-50 border border-rose-200"><div class="text-[10px] text-rose-700 font-bold">বাকি</div><div class="font-extrabold text-rose-700">${formatTk(bd.due)}</div></div></div><div><label class="block font-bold mb-1">এখন জমা নিচ্ছেন (৳)</label><input id="deliv-collect-amt" type="number" min="0" value="${bd.due}" class="w-full px-3 py-2 rounded-xl border-2 border-emerald-500 font-extrabold text-base" /></div><label class="flex items-center gap-2 font-bold text-indigo-900 bg-indigo-50 p-2 rounded-xl border border-indigo-200 cursor-pointer"><input id="deliv-send-sms" type="checkbox" ${state.smsApi?.enabled ? 'checked' : ''} class="accent-indigo-700 w-4 h-4" /><span>📩 ডেলিভারি নিশ্চিত হলে কাস্টমারকে SMS পাঠান</span></label><div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border font-bold cursor-pointer">বাতিল</button><button type="submit" class="px-5 py-2 rounded-xl bg-emerald-700 text-white font-extrabold cursor-pointer">✓ ডেলিভারি নিশ্চিত করুন</button></div></form>`, 'max-w-sm');
+      const prevDisc = Number(ord.discount || 0);
+      openModal(`
+        <div class="px-5 py-4 border-b royal-gradient text-white flex justify-between items-center">
+          <div>
+            <h3 class="text-sm font-extrabold text-amber-300">📦 ডেলিভারি চেকআউট — মেমো #${String(ord.id || '').replace('ORD-', '')}</h3>
+            <p class="text-[11px] text-emerald-200">${ord.customerName} (${ord.customerPhone})</p>
+          </div>
+          <button type="button" onclick="closeModal()" class="text-white cursor-pointer">✕</button>
+        </div>
+        <form onsubmit="submitDeliveryCheckout(event, '${ord.id}')" class="p-5 space-y-3 text-xs">
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="p-2 rounded-xl bg-slate-50 border"><div class="text-[10px] text-slate-500 font-bold">মোট বিল</div><div id="deliv-net-bill" class="font-extrabold">${formatTk(bd.netTotal)}</div></div>
+            <div class="p-2 rounded-xl bg-emerald-50 border border-emerald-200"><div class="text-[10px] text-emerald-700 font-bold">আগের জমা</div><div class="font-extrabold text-emerald-800">${formatTk(ord.paidAmount)}</div></div>
+            <div class="p-2 rounded-xl bg-rose-50 border border-rose-200"><div class="text-[10px] text-rose-700 font-bold">বর্তমান বাকি</div><div id="deliv-live-due" class="font-extrabold text-rose-700">${formatTk(bd.due)}</div></div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-300 space-y-1.5">
+            <div class="flex items-center justify-between text-[10px] font-bold text-amber-900">
+              <span>ডেলিভারির সময় বাড়তি ডিসকাউন্ট (৳)</span>
+              <span>আগের ছাড়: ${formatTk(prevDisc)}</span>
+            </div>
+            <input id="deliv-extra-disc" type="number" min="0" value="0" oninput="updateDeliveryCheckoutTotals('${ord.id}')" placeholder="০" class="w-full px-3 py-1.5 rounded-xl border border-amber-400 bg-white font-extrabold text-sm text-amber-950 outline-none" />
+            <div class="text-[9px] font-bold text-amber-800">💡 এই ছাড় ৭০% মজুরি ও ৩০% কাপড় অনুপাতে স্বয়ংক্রিয়ভাবে হিসাব হবে</div>
+          </div>
+          <div>
+            <label class="block font-bold mb-1">এখন জমা নিচ্ছেন (৳)</label>
+            <input id="deliv-collect-amt" type="number" min="0" value="${bd.due}" class="w-full px-3 py-2 rounded-xl border-2 border-emerald-500 font-extrabold text-base outline-none" />
+          </div>
+          <label class="flex items-center gap-2 font-bold text-indigo-900 bg-indigo-50 p-2 rounded-xl border border-indigo-200 cursor-pointer">
+            <input id="deliv-send-sms" type="checkbox" ${state.smsApi?.enabled ? 'checked' : ''} class="accent-indigo-700 w-4 h-4" />
+            <span>📩 ডেলিভারি নিশ্চিত হলে কাস্টমারকে SMS পাঠান</span>
+          </label>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border font-bold cursor-pointer">বাতিল</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-700 text-white font-extrabold cursor-pointer">✓ ডেলিভারি নিশ্চিত করুন</button>
+          </div>
+        </form>
+      `, 'max-w-sm');
     }
+
+    function updateDeliveryCheckoutTotals(orderId) {
+      const ord = state.orders.find((o) => o.id === orderId);
+      if (!ord) return;
+      const bd = calculateFinancials([ord]).orderBreakdown[0];
+      const extraDisc = Math.max(0, Number(document.getElementById('deliv-extra-disc')?.value || 0));
+      const newNet = Math.max(0, bd.netTotal - extraDisc);
+      const newDue = Math.max(0, bd.due - extraDisc);
+      const netEl = document.getElementById('deliv-net-bill');
+      const dueEl = document.getElementById('deliv-live-due');
+      const collectInp = document.getElementById('deliv-collect-amt');
+      if (netEl) netEl.textContent = formatTk(newNet);
+      if (dueEl) dueEl.textContent = formatTk(newDue);
+      if (collectInp) collectInp.value = Math.round(newDue);
+    }
+
     function submitDeliveryCheckout(e, orderId) {
       e.preventDefault(); const ord = state.orders.find((o) => o.id === orderId); if (!ord) return;
+      const extraDisc = Math.max(0, Number(document.getElementById('deliv-extra-disc')?.value || 0));
       const collect = Math.max(0, Number(document.getElementById('deliv-collect-amt')?.value || 0));
       const sendSms = Boolean(document.getElementById('deliv-send-sms')?.checked);
-      ord.paidAmount = Number(ord.paidAmount || 0) + collect; ord.status = 'Delivered';
-      const cust = state.customers.find((c) => c.phone === ord.customerPhone); if (cust && collect > 0) cust.due = Math.max(0, Number(cust.due || 0) - collect);
-      persistState(orderId); if (sendSms) dispatchOrderSms(ord, 'DELIVERED', false);
-      closeModal(); showToast(`✓ মেমো #${String(ord.id || '').replace('ORD-', '')} ডেলিভারি সম্পন্ন হয়েছে!`, 'success'); renderApp();
+      if (extraDisc > 0) ord.discount = Number(ord.discount || 0) + extraDisc;
+      ord.paidAmount = Number(ord.paidAmount || 0) + collect;
+      ord.status = 'Delivered';
+      const cust = state.customers.find((c) => c.phone === ord.customerPhone);
+      if (cust && (collect > 0 || extraDisc > 0)) {
+        cust.due = Math.max(0, Number(cust.due || 0) - collect - extraDisc);
+      }
+      persistState(orderId);
+      if (sendSms) dispatchOrderSms(ord, 'DELIVERED', false);
+      closeModal();
+      showToast(`✓ মেমো #${String(ord.id || '').replace('ORD-', '')} ডেলিভারি সম্পন্ন হয়েছে!${extraDisc > 0 ? ` (ডিসকাউন্ট: ${formatTk(extraDisc)})` : ''}`, 'success');
+      renderApp();
     }
+
     function openDeleteOrderModal(orderId) {
       if (!requireMasterGuard('অর্ডার ডিলিট')) return;
-      const ord = state.orders.find((o) => o.id === orderId); if (!ord) return;
-      openModal(`<div class="px-5 py-4 border-b bg-rose-700 text-white flex justify-between items-center"><h3 class="text-sm font-extrabold">🗑️ অর্ডার ডিলিট নিশ্চিত করুন</h3><button type="button" onclick="closeModal()" class="text-white cursor-pointer">✕</button></div><div class="p-5 space-y-3 text-xs"><p class="font-bold text-slate-700">মেমো #${String(ord.id || '').replace('ORD-', '')} (${ord.customerName}) মুছে ফেলতে চান? এটি রিসাইকেল বিনে সংরক্ষিত থাকবে।</p><div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border font-bold cursor-pointer">বাতিল</button><button type="button" onclick="confirmDeleteOrder('${ord.id}')" class="px-5 py-2 rounded-xl bg-rose-700 text-white font-extrabold cursor-pointer">✓ হ্যাঁ, ডিলিট করুন</button></div></div>`, 'max-w-sm');
+      const ord = state.orders.find((o) => o.id === orderId);
+      if (!ord) return;
+      openModal(`
+        <div class="px-5 py-4 border-b bg-rose-700 text-white flex justify-between items-center">
+          <h3 class="text-sm font-extrabold">🗑️ অর্ডার ডিলিট নিশ্চিত করুন — #${String(ord.id || '').replace('ORD-', '')}</h3>
+          <button type="button" onclick="closeModal()" class="text-white cursor-pointer">✕</button>
+        </div>
+        <div class="p-5 space-y-3 text-xs">
+          <p class="font-bold text-slate-700">আপনি কি <b>${ord.customerName}</b>-এর এই অর্ডারটি মুছে রিসাইকেল বিনে পাঠাতে চান? পরে রিসাইকেল বিন থেকে আবার রিস্টোর করতে পারবেন।</p>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border font-bold cursor-pointer">বাতিল</button>
+            <button type="button" onclick="confirmDeleteOrder('${ord.id}')" class="px-5 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-extrabold cursor-pointer">✓ হ্যাঁ, ডিলিট করুন</button>
+          </div>
+        </div>
+      `, 'max-w-sm');
     }
+
     function confirmDeleteOrder(orderId) {
       if (!requireMasterGuard('অর্ডার ডিলিট')) return;
-      const idx = state.orders.findIndex((o) => o.id === orderId); if (idx === -1) return;
+      const idx = state.orders.findIndex((o) => o.id === orderId);
+      if (idx === -1) return;
+      const ord = state.orders[idx];
+      const bd = calculateFinancials([ord]).orderBreakdown[0];
+      const cust = state.customers.find((c) => c.phone === ord.customerPhone);
+      if (cust && bd.due > 0) cust.due = Math.max(0, Number(cust.due || 0) - Number(bd.due || 0));
+      (ord.items || []).forEach((it) => {
+        if (it.type !== 'tailor') {
+          const inv = state.inventory.find((x) => x.id === it.refId);
+          if (inv) inv.stock = Number(inv.stock || 0) + Number(it.qty || 1);
+        }
+      });
       if (!Array.isArray(state.deletedOrders)) state.deletedOrders = [];
-      state.deletedOrders.unshift({ ...state.orders[idx], deletedAt: new Date().toISOString() });
+      state.deletedOrders.unshift({ ...ord, deletedAt: new Date().toISOString() });
       state.orders.splice(idx, 1);
       if (cloudDb) cloudDb.collection('alkarim_erp_orders').doc(orderId).delete().catch(() => {});
-      persistState(); closeModal(); showToast('অর্ডারটি রিসাইকেল বিনে পাঠানো হয়েছে।', 'warn'); renderApp();
+      persistState();
+      closeModal();
+      showToast(`🗑️ মেমো #${String(orderId).replace('ORD-', '')} রিসাইকেল বিনে পাঠানো হয়েছে।`, 'warn');
+      renderApp();
     }
 
     function openRecycleBinModal() {
       if (!requireMasterGuard('রিসাইকেল বিন')) return;
-      const deleted = Array.isArray(state.deletedOrders) ? state.deletedOrders : [];
+      const list = Array.isArray(state.deletedOrders) ? state.deletedOrders : [];
       openModal(`
-        <div class="px-5 py-4 border-b bg-rose-800 text-white flex justify-between items-center">
+        <div class="px-5 py-4 border-b royal-gradient text-white flex justify-between items-center">
           <div>
-            <h3 class="text-sm font-extrabold">🗑️ অর্ডার রিসাইকেল বিন (${toBnNum(deleted.length)} টি)</h3>
-            <p class="text-[11px] text-rose-200">ডিলিট হওয়া অর্ডারগুলো এখান থেকে রিস্টোর (ফিরিয়ে আনতে) বা স্থায়ীভাবে মুছে ফেলতে পারবেন</p>
+            <h3 class="text-sm font-extrabold text-amber-300">🗑️ ডিলিট করা অর্ডারের রিসাইকেল বিন (${toBnNum(list.length)} টি)</h3>
+            <p class="text-[11px] text-emerald-200">ভুল করে ডিলিট হওয়া অর্ডার এখান থেকে রিস্টোর করুন</p>
           </div>
           <button type="button" onclick="closeModal()" class="text-white cursor-pointer">✕</button>
         </div>
         <div class="p-4 space-y-2.5 max-h-[70vh] overflow-y-auto text-xs">
-          ${deleted.length === 0 ? `<div class="py-8 text-center text-slate-400 font-bold">রিসাইকেল বিন বর্তমানে খালি।</div>` : deleted.map((o) => `
+          ${list.length === 0 ? `<div class="py-8 text-center text-slate-400 font-bold">রিসাইকেল বিন একদম খালি।</div>` : list.map((o) => `
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2">
-              <div class="min-w-0">
+              <div>
                 <div class="font-extrabold text-slate-900">#${String(o.id || '').replace('ORD-', '')} — ${o.customerName} (${o.customerPhone})</div>
-                <div class="text-[11px] text-slate-500">ডিলিট: ${o.deletedAt ? new Date(o.deletedAt).toLocaleString('bn-BD', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-'} • আইটেম: ${(o.items || []).map((it) => it.name).join(', ')}</div>
+                <div class="text-[11px] text-slate-500">অর্ডার: ${formatDateNice(o.orderDate)} • আইটেম: ${toBnNum((o.items || []).length)} টি</div>
               </div>
-              <div class="flex gap-1.5 shrink-0">
+              <div class="flex gap-1.5">
                 <button type="button" onclick="restoreDeletedOrder('${o.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold cursor-pointer">♻️ রিস্টোর</button>
-                <button type="button" onclick="permanentlyDeleteOrder('${o.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold cursor-pointer">✕</button>
+                <button type="button" onclick="permanentlyDeleteOrder('${o.id}')" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-extrabold cursor-pointer">✕ স্থায়ী ডিলিট</button>
               </div>
             </div>
           `).join('')}
         </div>
-      `, 'max-w-2xl');
+      `, 'max-w-lg');
     }
 
     function restoreDeletedOrder(orderId) {
       if (!requireMasterGuard('অর্ডার রিস্টোর')) return;
       const idx = (state.deletedOrders || []).findIndex((o) => o.id === orderId);
       if (idx === -1) return;
-      const restored = { ...state.deletedOrders[idx] };
-      delete restored.deletedAt;
-      state.orders.unshift(restored);
+      const ord = { ...state.deletedOrders[idx] };
+      delete ord.deletedAt;
       state.deletedOrders.splice(idx, 1);
-      persistState(restored.id);
-      showToast(`✓ মেমো #${String(restored.id || '').replace('ORD-', '')} সফলভাবে রিস্টোর হয়েছে!`, 'success');
+      state.orders.unshift(ord);
+      const bd = calculateFinancials([ord]).orderBreakdown[0];
+      const cust = state.customers.find((c) => c.phone === ord.customerPhone);
+      if (cust && bd.due > 0) cust.due = Number(cust.due || 0) + Number(bd.due || 0);
+      (ord.items || []).forEach((it) => {
+        if (it.type !== 'tailor') {
+          const inv = state.inventory.find((x) => x.id === it.refId);
+          if (inv) inv.stock = Math.max(0, Number(inv.stock || 0) - Number(it.qty || 1));
+        }
+      });
+      persistState(orderId);
+      showToast(`♻️ মেমো #${String(orderId).replace('ORD-', '')} সফলভাবে রিস্টোর হয়েছে!`, 'success');
       openRecycleBinModal();
       renderApp();
     }
@@ -2839,6 +2951,279 @@
       persistState();
       closeModal();
       showToast(`✓ "${name}" সফলভাবে টেইলার্স আইটেমে যুক্ত হয়েছে!`, 'success');
+      renderApp();
+    }
+
+    function openEditGarmentDesignsModal(garmentId) {
+      if (!requireMasterGuard('পোশাক ও ডিজাইন রেট এডিট')) return;
+      const grm = state.garments.find((g) => g.id === garmentId);
+      if (!grm) return;
+      const designRates = grm.designRates || {};
+      const designs = grm.designs || [];
+      const fields = grm.fields || [];
+      const customDropdowns = Array.isArray(grm.customDropdowns) ? grm.customDropdowns : [];
+      const otherGarments = state.garments.filter((x) => x.id !== garmentId);
+
+      const html = `
+        <div class="px-5 py-4 border-b royal-gradient text-white flex justify-between items-center">
+          <div>
+            <h3 class="text-sm font-extrabold text-amber-300">✏️ ${grm.name} — মাপ, ডিজাইন ও ড্রপডাউন সেটআপ</h3>
+            <p class="text-[11px] text-emerald-200">মাপের ঘর, ডিজাইন রেট, কাস্টম ড্রপডাউন (🏷️ ট্যাগ টিকসহ) ও অন্য আইটেমে কপি</p>
+          </div>
+          <button type="button" onclick="closeModal()" class="text-white cursor-pointer">✕</button>
+        </div>
+        <form onsubmit="saveGarmentDesignsAndRates(event, '${grm.id}')" class="p-4 sm:p-5 space-y-4 max-h-[82vh] overflow-y-auto text-xs">
+          <div class="grid grid-cols-3 gap-2">
+            <div><label class="block font-bold mb-1">মূল মজুরি (৳)</label><input id="edg-price" type="number" min="0" value="${grm.price}" required class="w-full px-3 py-2 rounded-xl border font-extrabold" /></div>
+            <div><label class="block font-bold mb-1">মূল কারিগর ফি (৳)</label><input id="edg-kfee" type="number" min="0" value="${grm.karigorFee}" required class="w-full px-3 py-2 rounded-xl border font-extrabold" /></div>
+            <div><label class="block font-bold mb-1">কমপ্লিট ফি (৳)</label><input id="edg-cfee" type="number" min="0" value="${grm.completeFee || 30}" required class="w-full px-3 py-2 rounded-xl border font-extrabold" /></div>
+          </div>
+
+          <div class="border border-slate-200 rounded-xl p-3 bg-slate-50 space-y-2">
+            <div class="font-extrabold text-slate-800">📏 মাপের ঘরসমূহ (Fields এডিট / অ্যাড / ডিলিট)</div>
+            <div id="edg-fields-wrap" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              ${fields.map((f) => `
+                <div class="edg-frow flex items-center gap-1 bg-white p-1 rounded-lg border border-slate-200">
+                  <input type="text" value="${escapeHtmlAttr(f)}" class="edg-fname flex-1 min-w-0 px-2 py-1 rounded font-bold text-xs outline-none" />
+                  <button type="button" onclick="this.closest('.edg-frow').remove()" class="px-1.5 py-1 rounded bg-rose-50 text-rose-700 font-bold cursor-pointer">✕</button>
+                </div>
+              `).join('')}
+            </div>
+            <button type="button" onclick="addEdgFieldRow()" class="px-3 py-1 rounded-lg bg-slate-800 text-amber-300 font-extrabold cursor-pointer">+ নতুন মাপের ঘর</button>
+          </div>
+
+          <div class="border border-slate-200 rounded-xl p-3 bg-slate-50 space-y-2">
+            <div class="flex items-center justify-between font-extrabold text-slate-800">
+              <span>🎨 ডিজাইন ও ২টি রেট (কাস্টমার + ও কারিগর +)</span>
+            </div>
+            <div class="hidden sm:flex items-center gap-1.5 px-1.5 text-[10px] font-extrabold text-slate-600">
+              <span class="flex-1">ডিজাইনের নাম</span>
+              <span class="w-20 text-center text-emerald-700">কাস্টমার + (৳)</span>
+              <span class="w-20 text-center text-amber-800">কারিগর + (৳)</span>
+              <span class="w-7"></span>
+            </div>
+            <div id="edg-designs-wrap" class="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+              ${designs.map((d) => {
+                const r = parseDesignRates(d, designRates);
+                return `
+                  <div class="edg-row flex flex-wrap sm:flex-nowrap items-center gap-1.5 bg-white p-1.5 rounded-lg border border-slate-200">
+                    <input type="text" value="${escapeHtmlAttr(d)}" placeholder="ডিজাইনের নাম" class="edg-dname flex-1 min-w-[140px] px-2 py-1 rounded border font-bold" />
+                    <div class="w-20">
+                      <div class="sm:hidden text-[9px] font-extrabold text-emerald-700 text-center">কাস্টমার +</div>
+                      <input type="number" min="0" value="${r.custExtra}" title="কাস্টমার বাড়তি টাকা" placeholder="কাস্টমার +" class="edg-dcust w-full px-2 py-1 rounded border border-emerald-300 font-bold text-center" />
+                    </div>
+                    <div class="w-20">
+                      <div class="sm:hidden text-[9px] font-extrabold text-amber-800 text-center">কারিগর +</div>
+                      <input type="number" min="0" value="${r.karExtra}" title="কারিগর বাড়তি মজুরি" placeholder="কারিগর +" class="edg-dkar w-full px-2 py-1 rounded border border-amber-400 font-bold text-center" />
+                    </div>
+                    <button type="button" onclick="this.closest('.edg-row').remove()" class="px-2 py-1 rounded bg-rose-50 text-rose-700 font-bold cursor-pointer">✕</button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            <button type="button" onclick="addEdgDesignRow()" class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-extrabold cursor-pointer">+ নতুন ডিজাইন যোগ</button>
+          </div>
+
+          <div class="border border-blue-200 rounded-xl p-3 bg-blue-50/60 space-y-2">
+            <div class="flex items-center justify-between font-extrabold text-blue-950">
+              <span>🔽 কাস্টম সার্চেবল ড্রপডাউন গ্রুপ (বাল্ক পেস্ট, রেট ও ট্যাগ)</span>
+              <button type="button" onclick="addEdgCustomDdGroup()" class="px-2.5 py-1 rounded-lg bg-blue-700 text-white font-extrabold cursor-pointer">+ নতুন গ্রুপ</button>
+            </div>
+            <div class="text-[10px] font-bold text-blue-800">💡 পুরো গ্রুপের জন্য ডানপাশে রেট দিতে পারেন, অথবা প্রতি লাইনে আলাদা রেট দিতে লিখুন: <code>অপশনের নাম | কাস্টমার রেট | কারিগর রেট</code></div>
+            <div id="edg-dd-wrap" class="space-y-2">
+              ${customDropdowns.map((grp) => {
+                const lines = (grp.options || []).map((opt) => {
+                  const orate = grp.optionRates && grp.optionRates[opt];
+                  return orate ? `${opt} | ${orate.custExtra || 0} | ${orate.karExtra || 0}` : opt;
+                }).join('\n');
+                return `
+                <div class="edg-dd-row bg-white p-2.5 rounded-xl border border-blue-200 space-y-1.5">
+                  <div class="flex flex-wrap sm:flex-nowrap items-end gap-1.5">
+                    <div class="flex-1 min-w-[140px]">
+                      <label class="block text-[9px] font-extrabold text-slate-600 mb-0.5">গ্রুপের নাম</label>
+                      <input type="text" value="${escapeHtmlAttr(grp.title || '')}" placeholder="যেমন: বোতাম / কলার স্টাইল" class="edg-dd-title w-full px-2.5 py-1.5 rounded-lg border font-bold" />
+                    </div>
+                    <div class="w-20">
+                      <label class="block text-[9px] font-extrabold text-emerald-700 text-center mb-0.5">কাস্টমার + (৳)</label>
+                      <input type="number" min="0" value="${Number(grp.custExtra || 0)}" title="গ্রুপের ডিফল্ট কাস্টমার +" placeholder="কাস্টমার +" class="edg-dd-cust w-full px-2 py-1.5 rounded-lg border border-emerald-300 font-bold text-center" />
+                    </div>
+                    <div class="w-20">
+                      <label class="block text-[9px] font-extrabold text-amber-800 text-center mb-0.5">কারিগর + (৳)</label>
+                      <input type="number" min="0" value="${Number(grp.karExtra || 0)}" title="গ্রুপের ডিফল্ট কারিগর +" placeholder="কারিগর +" class="edg-dd-kar w-full px-2 py-1.5 rounded-lg border border-amber-400 font-bold text-center" />
+                    </div>
+                    <button type="button" onclick="this.closest('.edg-dd-row').remove()" class="px-2 py-1.5 rounded-lg bg-rose-50 text-rose-700 font-bold cursor-pointer">✕</button>
+                  </div>
+                  <label class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-amber-50 border border-amber-300 text-[10px] font-extrabold text-amber-950 cursor-pointer">
+                    <input type="checkbox" ${grp.sendToTag ? 'checked' : ''} class="edg-dd-tag accent-amber-600 w-3.5 h-3.5" />
+                    <span>🏷️ কারিগর কপির ট্যাগে যুক্ত করুন</span>
+                  </label>
+                  <textarea rows="2" placeholder="প্রতি লাইনে একটি করে অপশন লিখুন বা পেস্ট করুন (যেমন: স্টিল বোতাম | 40 | 15)" class="edg-dd-opts w-full px-2.5 py-1.5 rounded-lg border font-semibold">${lines}</textarea>
+                </div>
+              `; }).join('')}
+            </div>
+          </div>
+
+          <div class="border border-teal-200 rounded-xl p-3 bg-teal-50/60 flex flex-wrap items-center justify-between gap-2">
+            <div class="font-extrabold text-teal-950">📋 এই আইটেমের সব ডিজাইন ও ড্রপডাউন অন্য আইটেমে কপি করুন:</div>
+            <div class="flex items-center gap-1.5">
+              <select id="edg-copy-target" class="px-2.5 py-1.5 rounded-lg border border-teal-400 bg-white font-bold">
+                <option value="">-- আইটেম সিলেক্ট করুন --</option>
+                ${otherGarments.map((og) => `<option value="${og.id}">${og.name}</option>`).join('')}
+              </select>
+              <button type="button" onclick="copyGarmentDesignsToTarget('${grm.id}')" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-extrabold cursor-pointer">কপি করুন</button>
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2 border-t">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border font-bold cursor-pointer">বাতিল</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-800 text-amber-300 font-extrabold cursor-pointer">✓ পরিবর্তন সেভ করুন</button>
+          </div>
+        </form>
+      `;
+      openModal(html, 'max-w-3xl');
+    }
+
+    function addEdgFieldRow() {
+      const wrap = document.getElementById('edg-fields-wrap');
+      if (!wrap) return;
+      const div = document.createElement('div');
+      div.className = 'edg-frow flex items-center gap-1 bg-white p-1 rounded-lg border border-slate-200';
+      div.innerHTML = `
+        <input type="text" value="" placeholder="মাপের নাম" class="edg-fname flex-1 min-w-0 px-2 py-1 rounded font-bold text-xs outline-none" />
+        <button type="button" onclick="this.closest('.edg-frow').remove()" class="px-1.5 py-1 rounded bg-rose-50 text-rose-700 font-bold cursor-pointer">✕</button>
+      `;
+      wrap.appendChild(div);
+    }
+
+    function addEdgDesignRow() {
+      const wrap = document.getElementById('edg-designs-wrap');
+      if (!wrap) return;
+      const div = document.createElement('div');
+      div.className = 'edg-row flex flex-wrap sm:flex-nowrap items-center gap-1.5 bg-white p-1.5 rounded-lg border border-slate-200';
+      div.innerHTML = `
+        <input type="text" value="" placeholder="নতুন ডিজাইনের নাম" class="edg-dname flex-1 min-w-[140px] px-2 py-1 rounded border font-bold" />
+        <div class="w-20">
+          <div class="sm:hidden text-[9px] font-extrabold text-emerald-700 text-center">কাস্টমার +</div>
+          <input type="number" min="0" value="0" title="কাস্টমার বাড়তি টাকা" placeholder="কাস্টমার +" class="edg-dcust w-full px-2 py-1 rounded border border-emerald-300 font-bold text-center" />
+        </div>
+        <div class="w-20">
+          <div class="sm:hidden text-[9px] font-extrabold text-amber-800 text-center">কারিগর +</div>
+          <input type="number" min="0" value="0" title="কারিগর বাড়তি মজুরি" placeholder="কারিগর +" class="edg-dkar w-full px-2 py-1 rounded border border-amber-400 font-bold text-center" />
+        </div>
+        <button type="button" onclick="this.closest('.edg-row').remove()" class="px-2 py-1 rounded bg-rose-50 text-rose-700 font-bold cursor-pointer">✕</button>
+      `;
+      wrap.appendChild(div);
+    }
+
+    function addEdgCustomDdGroup() {
+      const wrap = document.getElementById('edg-dd-wrap');
+      if (!wrap) return;
+      const div = document.createElement('div');
+      div.className = 'edg-dd-row bg-white p-2.5 rounded-xl border border-blue-200 space-y-1.5';
+      div.innerHTML = `
+        <div class="flex flex-wrap sm:flex-nowrap items-end gap-1.5">
+          <div class="flex-1 min-w-[140px]">
+            <label class="block text-[9px] font-extrabold text-slate-600 mb-0.5">গ্রুপের নাম</label>
+            <input type="text" value="" placeholder="যেমন: বোতাম / কলার স্টাইল" class="edg-dd-title w-full px-2.5 py-1.5 rounded-lg border font-bold" />
+          </div>
+          <div class="w-20">
+            <label class="block text-[9px] font-extrabold text-emerald-700 text-center mb-0.5">কাস্টমার + (৳)</label>
+            <input type="number" min="0" value="0" title="গ্রুপের ডিফল্ট কাস্টমার +" placeholder="কাস্টমার +" class="edg-dd-cust w-full px-2 py-1.5 rounded-lg border border-emerald-300 font-bold text-center" />
+          </div>
+          <div class="w-20">
+            <label class="block text-[9px] font-extrabold text-amber-800 text-center mb-0.5">কারিগর + (৳)</label>
+            <input type="number" min="0" value="0" title="গ্রুপের ডিফল্ট কারিগর +" placeholder="কারিগর +" class="edg-dd-kar w-full px-2 py-1.5 rounded-lg border border-amber-400 font-bold text-center" />
+          </div>
+          <button type="button" onclick="this.closest('.edg-dd-row').remove()" class="px-2 py-1.5 rounded-lg bg-rose-50 text-rose-700 font-bold cursor-pointer">✕</button>
+        </div>
+        <label class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-amber-50 border border-amber-300 text-[10px] font-extrabold text-amber-950 cursor-pointer">
+          <input type="checkbox" class="edg-dd-tag accent-amber-600 w-3.5 h-3.5" />
+          <span>🏷️ কারিগর কপির ট্যাগে যুক্ত করুন</span>
+        </label>
+        <textarea rows="2" placeholder="প্রতি লাইনে একটি করে অপশন লিখুন বা পেস্ট করুন (যেমন: স্টিল বোতাম | 40 | 15)" class="edg-dd-opts w-full px-2.5 py-1.5 rounded-lg border font-semibold"></textarea>
+      `;
+      wrap.appendChild(div);
+    }
+
+    function copyGarmentDesignsToTarget(sourceId) {
+      if (!requireMasterGuard('ডিজাইন কপি')) return;
+      const targetId = document.getElementById('edg-copy-target')?.value || '';
+      if (!targetId) {
+        showToast('আগে ডানপাশ থেকে একটি আইটেম সিলেক্ট করুন!', 'warn');
+        return;
+      }
+      const src = state.garments.find((g) => g.id === sourceId);
+      const tgt = state.garments.find((g) => g.id === targetId);
+      if (!src || !tgt) return;
+      tgt.designs = JSON.parse(JSON.stringify(src.designs || []));
+      tgt.designRates = JSON.parse(JSON.stringify(src.designRates || {}));
+      tgt.customDropdowns = JSON.parse(JSON.stringify(src.customDropdowns || []));
+      persistState();
+      showToast(`✓ "${src.name}"-এর ডিজাইন ও ড্রপডাউন "${tgt.name}"-এ কপি হয়েছে!`, 'success');
+    }
+
+    function saveGarmentDesignsAndRates(e, garmentId) {
+      e.preventDefault();
+      if (!requireMasterGuard('পোশাক ও ডিজাইন রেট এডিট')) return;
+      const grm = state.garments.find((g) => g.id === garmentId);
+      if (!grm) return;
+      grm.price = Math.max(0, Number(document.getElementById('edg-price')?.value || grm.price));
+      grm.karigorFee = Math.max(0, Number(document.getElementById('edg-kfee')?.value || grm.karigorFee));
+      grm.completeFee = Math.max(0, Number(document.getElementById('edg-cfee')?.value || grm.completeFee || 30));
+
+      const newFields = [];
+      document.querySelectorAll('#edg-fields-wrap .edg-fname').forEach((inp) => {
+        const val = (inp.value || '').trim();
+        if (val) newFields.push(val);
+      });
+      if (newFields.length > 0) grm.fields = newFields;
+
+      const newDesigns = [];
+      const newRates = {};
+      document.querySelectorAll('#edg-designs-wrap .edg-row').forEach((row) => {
+        const name = (row.querySelector('.edg-dname')?.value || '').trim();
+        const custExtra = Math.max(0, Number(row.querySelector('.edg-dcust')?.value || 0));
+        const karExtra = Math.max(0, Number(row.querySelector('.edg-dkar')?.value || 0));
+        if (name) {
+          newDesigns.push(name);
+          newRates[name] = { custExtra, karExtra };
+        }
+      });
+      grm.designs = newDesigns;
+      grm.designRates = newRates;
+
+      const newCustomDd = [];
+      document.querySelectorAll('#edg-dd-wrap .edg-dd-row').forEach((row) => {
+        const title = (row.querySelector('.edg-dd-title')?.value || '').trim();
+        const grpCustExtra = Math.max(0, Number(row.querySelector('.edg-dd-cust')?.value || 0));
+        const grpKarExtra = Math.max(0, Number(row.querySelector('.edg-dd-kar')?.value || 0));
+        const sendToTag = Boolean(row.querySelector('.edg-dd-tag')?.checked);
+        const optsRaw = row.querySelector('.edg-dd-opts')?.value || '';
+        const options = [];
+        const optionRates = {};
+        optsRaw.split(/\r?\n/).forEach((line) => {
+          const clean = line.trim();
+          if (!clean) return;
+          const parts = clean.split('|').map((p) => p.trim());
+          const optName = parts[0];
+          if (!optName) return;
+          options.push(optName);
+          if (parts.length >= 2) {
+            optionRates[optName] = {
+              custExtra: Math.max(0, Number(toEnNum(parts[1] || 0))),
+              karExtra: Math.max(0, Number(toEnNum(parts[2] || 0)))
+            };
+          }
+        });
+        if (title && options.length > 0) {
+          newCustomDd.push({ title, custExtra: grpCustExtra, karExtra: grpKarExtra, sendToTag, options, optionRates });
+        }
+      });
+      grm.customDropdowns = newCustomDd;
+
+      persistState();
+      closeModal();
+      showToast(`✓ "${grm.name}"-এর মাপ, ডিজাইন ও ড্রপডাউন সেভ হয়েছে!`, 'success');
       renderApp();
     }
 
