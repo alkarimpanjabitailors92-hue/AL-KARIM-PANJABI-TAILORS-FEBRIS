@@ -77,7 +77,6 @@
     const PANJABI_FIELDS = ['লম্বা', 'বডি', 'কোমর', 'তিরা', 'হাতার লম্বা', 'হাতার মোহরা', 'গলা', 'বেল্ট চওড়া', 'ঘের', 'লুজ', 'প্লেট ফাড়া', 'পকেট ফাড়া'];
     const PAJAMA_FIELDS = ['লম্বা', 'হিপ', 'কোমর', 'থাই', 'হাঁটু', 'মুহুরী'];
 
-    // ডিফল্ট ডিজাইন ড্রপডাউন গ্রুপসমূহ: স্ন্যাপ বাটন (১০১-১২০) ও এমব্রয়ডারি ডিজাইন (মডেল ১-২৫)
     const DEFAULT_SNAP_BUTTON_GROUP = {
       title: 'স্ন্যাপ বাটন',
       custExtra: 100,
@@ -135,6 +134,7 @@
     let activeSettingsSubTab = 'ADMIN', invSearchTerm = '';
     let activeEdgTab = 'BASIC';
     let dueReportSearch = '';
+
     const DEFAULT_GARMENTS = [
       { id: 'GRM-01', name: 'এরাবিয়ান ক্লাসিক', icon: '👘', price: 600, karigorFee: 210, completeFee: 30, fields: PANJABI_FIELDS, designs: SPECIAL_DESIGNS, designRates: {}, customDropdowns: JSON.parse(JSON.stringify(DEFAULT_PANJABI_DROPDOWNS)) },
       { id: 'GRM-02', name: 'এরাবিয়ান স্পেশাল', icon: '👘', price: 750, karigorFee: 260, completeFee: 30, fields: PANJABI_FIELDS, designs: SPECIAL_DESIGNS, designRates: {}, customDropdowns: JSON.parse(JSON.stringify(DEFAULT_PANJABI_DROPDOWNS)) },
@@ -306,16 +306,18 @@
       try { safeSetItem(STORAGE_KEY, JSON.stringify({ ...state, activeTab: (isKarigorAdmin() || isFinishingAdmin()) ? 'cutting' : 'dashboard', sidebarOpen: false })); } catch (err) {}
       if (cloudDb && !isApplyingCloudUpdate) {
         if (changedOrderId) { const targetOrd = (state.orders || []).find((o) => o.id === changedOrderId); if (targetOrd) syncSingleOrderToCloud(targetOrd); }
-        cloudDb.collection('alkarim_erp_store').doc('main_state').set({
+        const cloudPayload = {
           shop: state.shop,
-          auth: { masterAdmins: state.auth.masterAdmins, managerAdmins: state.auth.managerAdmins, karigorAdmins: state.auth.karigorAdmins, finishingAdmins: state.auth.finishingAdmins || [] },
+          auth: { masterAdmins: state.auth.masterAdmins || [], managerAdmins: state.auth.managerAdmins || [], karigorAdmins: state.auth.karigorAdmins || [], finishingAdmins: state.auth.finishingAdmins || [] },
           rolePermissions: state.rolePermissions || DEFAULT_PERMISSIONS,
           whatsappApi: state.whatsappApi, smsApi: state.smsApi, garments: state.garments, inventory: state.inventory,
           deletedOrders: state.deletedOrders || [], customers: state.customers, karigors: state.karigors,
           workLogs: (state.workLogs || []).slice(0, 500), expenses: state.expenses, suppliers: state.suppliers,
           purchases: state.purchases, partners: state.partners, unreadSignals: state.unreadSignals || 0,
           ordersMigratedV2: true, updatedAt: new Date().toISOString()
-        }, { merge: true }).catch(() => { cloudSyncStatus = 'OFFLINE'; });
+        };
+        delete cloudPayload.orders;
+        cloudDb.collection('alkarim_erp_store').doc('main_state').set(cloudPayload, { merge: true }).catch(() => { cloudSyncStatus = 'OFFLINE'; });
       }
     }
 
@@ -629,6 +631,7 @@
         default: mainContentHtml = renderDashboard();
       }
       const signalsCount = Number(state.unreadSignals || 0), isSettingsPage = state.activeTab === 'settings';
+      const showHeaderNewOrder = hasPerm('newOrder') && (state.activeTab === 'dashboard' || state.activeTab === 'orders');
       root.innerHTML = `
         <div class="min-h-screen flex flex-col lg:flex-row">
           ${state.sidebarOpen ? `<div onclick="state.sidebarOpen=false; renderApp();" class="fixed inset-0 bg-slate-950/50 z-30 lg:hidden"></div>` : ''}
@@ -640,7 +643,7 @@
           <div class="flex-1 flex flex-col min-w-0">
             <header class="sticky top-0 z-20 bg-white border-b border-slate-200 px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2 shadow-2xs">
               <div class="flex items-center gap-2.5 min-w-0"><button type="button" onclick="state.sidebarOpen=!state.sidebarOpen; renderApp();" class="lg:hidden w-10 h-10 rounded-xl bg-emerald-900 text-amber-300 flex items-center justify-center font-extrabold text-lg cursor-pointer">☰</button><div class="w-9 h-9 shrink-0 rounded-full overflow-hidden border border-amber-400">${getRoyalBrandLogoSvg('hdr-brand')}</div><h1 class="text-sm sm:text-base font-extrabold text-slate-900 truncate">${activeTabObj?.label || 'ড্যাশবোর্ড'}</h1><span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold ${cloudSyncStatus === 'LIVE' ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-200 text-slate-700'}">${cloudSyncStatus === 'LIVE' ? '☁️ লাইভ' : '📴 অফলাইন'}</span></div>
-              <div class="flex items-center gap-1.5 sm:gap-2 shrink-0"><button type="button" onclick="karigorSubTab='WORKLOG'; state.unreadSignals=0; persistState(); navigateToTab('karigor');" class="relative w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-base cursor-pointer" title="কাজের সংকেত">🔔${signalsCount > 0 ? `<span class="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[10px] font-extrabold">${toBnNum(signalsCount)}</span>` : ''}</button>${isSettingsPage && isMasterAdmin() ? `<button type="button" onclick="activeSettingsSubTab='ADMIN'; openAddSmartAdminModal('MANAGER');" class="px-3 sm:px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold cursor-pointer">+ নতুন অ্যাডমিন</button>` : (hasPerm('newOrder') && !isSettingsPage ? `<button type="button" onclick="startFreshNewOrder()" class="px-3 sm:px-4 py-2 rounded-full bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold cursor-pointer">+ নতুন অর্ডার</button>` : '')}</div>
+              <div class="flex items-center gap-1.5 sm:gap-2 shrink-0"><button type="button" onclick="karigorSubTab='WORKLOG'; state.unreadSignals=0; persistState(); navigateToTab('karigor');" class="relative w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-base cursor-pointer" title="কাজের সংকেত">🔔${signalsCount > 0 ? `<span class="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[10px] font-extrabold">${toBnNum(signalsCount)}</span>` : ''}</button>${isSettingsPage && isMasterAdmin() ? `<button type="button" onclick="activeSettingsSubTab='ADMIN'; openAddSmartAdminModal('MANAGER');" class="px-3 sm:px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold cursor-pointer">+ নতুন অ্যাডমিন</button>` : (showHeaderNewOrder ? `<button type="button" onclick="startFreshNewOrder()" class="px-3 sm:px-4 py-2 rounded-full bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold cursor-pointer">+ নতুন অর্ডার</button>` : '')}</div>
             </header>
             <main class="flex-1 p-3 sm:p-5 max-w-7xl w-full mx-auto">${mainContentHtml}</main>
           </div>
@@ -821,7 +824,6 @@
             <div><label class="block font-bold mb-1">দাম / সেলাই মজুরি (৳)</label><input id="grm-price" type="number" min="0" data-base="${basePrice}" value="${existing ? existing.price : basePrice}" required class="w-full px-3 py-2 rounded-xl border font-extrabold text-sm bg-emerald-50/40" /></div>
             <div><label class="block font-bold mb-1">প্রায়োরিটি</label><select id="grm-priority" class="w-full px-2.5 py-2 rounded-xl border font-extrabold text-sm"><option value="Normal" ${prevPriority === 'Normal' ? 'selected' : ''}>Normal</option><option value="Urgent" ${prevPriority === 'Urgent' ? 'selected' : ''}>🔥 Urgent</option><option value="VIP" ${prevPriority === 'VIP' ? 'selected' : ''}>👑 VIP</option></select></div>
           </div>
-          <!-- কারিগরের মজুরি কাস্টমারের সামনে গোপন রাখার জন্য hidden রাখা হয়েছে; ভেতরে ভেতরে মূল + ডিজাইন মজুরি যোগ হয়ে কারিগর কপিতে উঠবে -->
           <input id="grm-kfee" type="hidden" data-base="${baseKarFee}" value="${existing ? existing.karigorFee : baseKarFee}" />
           <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
             <div class="md:col-span-5 bg-slate-50 p-3 rounded-xl border space-y-2"><div class="font-extrabold">📏 ইঞ্চি মাপসমূহ *</div><div class="grid grid-cols-2 gap-1.5">${(grm.fields || []).map((f) => `<div><label class="block text-[10px] font-bold text-slate-600">${f}</label><input type="text" data-field="${f}" value="${prevMeas?.[f] || ''}" placeholder="-" class="grm-meas-field w-full px-2 py-1.5 rounded-lg border bg-white font-extrabold text-xs" /></div>`).join('')}</div></div>
@@ -1044,7 +1046,7 @@
     }
 
     // ==========================================
-    // 8. KARIGOR LEDGER (WITH WORKER & WORKLOG DELETE!)
+    // 8. KARIGOR LEDGER
     // ==========================================
     function getFilteredWorkLogs(sourceLogs) {
       const logs = Array.isArray(sourceLogs) ? sourceLogs : (state.workLogs || []), q = normalizeSearchText(workLogSearch);
@@ -1081,7 +1083,7 @@
       return `
         <div class="space-y-4">
           <div class="bg-white rounded-2xl p-4 border flex flex-wrap items-center justify-between gap-2"><div><h2 class="text-base font-extrabold">🪡 কারিগর ও কমপ্লিট ম্যান হিসাব + কাজের চার্ট লিস্ট</h2><p class="text-xs text-slate-500">মাস্টার অ্যাডমিন কর্মী যোগ, এডিট, পরিশোধ ও ডিলিট করতে পারবেন</p></div><div class="flex flex-wrap gap-2"><button type="button" onclick="karigorSubTab='SUMMARY'; renderApp();" class="px-3.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer ${karigorSubTab==='SUMMARY'?'bg-emerald-800 text-amber-300':'bg-slate-100 text-slate-700'}">💰 মজুরি সারসংক্ষেপ</button><button type="button" onclick="karigorSubTab='WORKLOG'; state.unreadSignals=0; persistState(); renderApp();" class="px-3.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer ${karigorSubTab==='WORKLOG'?'bg-emerald-800 text-amber-300':'bg-slate-100 text-slate-700'}">📋 কাজের পূর্ণাঙ্গ চার্ট লিস্ট (${toBnNum(logs.length)})</button>${isMasterAdmin()?`<button type="button" onclick="openAddEditKarigorModal('')" class="px-3.5 py-2 rounded-xl bg-emerald-700 text-white text-xs font-extrabold cursor-pointer">+ নতুন কর্মী যোগ</button>`:''}</div></div>
-          ${karigorSubTab === 'SUMMARY' ? `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">${karigorStats.map((k) => `<div class="bg-white rounded-2xl p-4 border space-y-2.5 text-xs"><div class="flex items-start justify-between gap-2"><div><div class="font-extrabold text-sm">${k.name}</div><div class="text-slate-500">${k.workerType||'কারিগর'} • 📞 ${k.phone||'-'}</div></div><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-900">${getGradeLabelBn(k.grade, k.ratePercent)}</span></div><div class="p-3 rounded-xl bg-slate-50 border space-y-1"><div class="flex justify-between"><span>সুইং সম্পন্ন:</span><b>${toBnNum(k.sewingPieces)} পিস</b></div><div class="flex justify-between"><span>কমপ্লিট সম্পন্ন:</span><b>${toBnNum(k.completePieces)} পিস</b></div><div class="flex justify-between"><span>মোট অটো-জমা:</span><b class="text-emerald-800">${formatTk(k.totalEarned)}</b></div><div class="flex justify-between"><span>পরিশোধিত:</span><b>${formatTk(k.paid)}</b></div><div class="flex justify-between border-t pt-1 font-extrabold"><span>পাওনা:</span><span class="text-rose-600">${formatTk(k.payable)}</span></div></div>${isMasterAdmin()?`<div class="flex gap-1.5"><button type="button" onclick="openPayKarigorModal('${k.id}', ${k.payable})" class="flex-1 py-2 rounded-xl bg-emerald-700 text-white font-extrabold cursor-pointer">৳ পরিশোধ</button><button type="button" onclick="openAddEditKarigorModal('${k.id}')" class="px-3 py-2 rounded-xl bg-slate-900 text-amber-300 font-extrabold cursor-pointer">✏️ গ্রেড</button><button type="button" onclick="openDeleteKarigorModal('${k.id}')" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-extrabold cursor-pointer" title="ডিলিট">🗑️</button></div>`:''}</div>`).join('')}</div>` : buildWorkProofAuditSectionHtml(logs)}
+          ${karigorSubTab === 'SUMMARY' ? `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">${karigorStats.map((k) => `<div class="bg-white rounded-2xl p-4 border space-y-2.5 text-xs"><div class="flex items-start justify-between gap-2"><div><div class="font-extrabold text-sm">${k.name}</div><div class="text-slate-500">${k.workerType||'কারিগর'} • 📞 ${k.phone||'-'}</div></div><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-900">${getGradeLabelBn(k.grade, k.ratePercent)}</span></div><div class="p-3 rounded-xl bg-slate-50 border space-y-1"><div class="flex justify-between"><span>সুইং সম্পন্ন:</span><b>${toBnNum(k.sewingPieces)} পিস</b></div><div class="flex justify-between"><span>কমপ্লিট সম্পন্ন:</span><b>${toBnNum(k.completePieces)} পিস</b></div><div class="flex justify-between"><span>মোট অটো-জমা:</span><b class="text-emerald-800">${formatTk(k.totalEarned)}</b></div><div class="flex justify-between"><span>পরিশোধিত:</span><b>${formatTk(k.paid)}</b></div><div class="flex justify-between border-t pt-1 font-extrabold"><span>পাওনা:</span><span class="text-rose-600">${formatTk(k.payable)}</span></div></div>${isMasterAdmin()?`<div class="flex gap-1.5"><button type="button" onclick="openPayKarigorModal('${k.id}', ${k.payable})" class="flex-1 py-2 rounded-xl bg-emerald-700 text-white font-extrabold cursor-pointer">৳ পরিশোধ</button><button type="button" onclick="openAddEditKarigorModal('${k.id}')" class="px-3 py-2 rounded-xl bg-slate-900 text-amber-300 font-extrabold cursor-pointer">✏️ এডিট</button><button type="button" onclick="openDeleteKarigorModal('${k.id}')" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-extrabold cursor-pointer" title="ডিলিট">🗑️</button></div>`:''}</div>`).join('')}</div>` : buildWorkProofAuditSectionHtml(logs)}
         </div>
       `;
     }
@@ -1381,7 +1383,7 @@
         <div class="px-5 py-4 border-b royal-gradient text-white flex justify-between items-center">
           <div>
             <h3 class="text-sm font-extrabold text-amber-300">৳ বকেয়া আদায় — ${c.name}</h3>
-            <p class="text-[11px] text-emerald-200">মোট বকেয়া: ${formatTk(totalDue)} (পুরো বা আংশিক যেকোনো পরিমাণ জমা নিন)</p>
+            <p class="text-[11px] text-emerald-200">মোট বকেয়া: ${formatTk(totalDue)} (যেকোনো পরিমাণ জমা নিন)</p>
           </div>
           <button type="button" onclick="closeModal()" class="text-white cursor-pointer">✕</button>
         </div>
@@ -1397,13 +1399,7 @@
             </div>
           </div>
           <div>
-            <div class="flex items-center justify-between mb-1">
-              <label class="font-bold text-slate-700">জমার পরিমাণ (৳) *</label>
-              <div class="flex gap-1">
-                <button type="button" onclick="setCustDueQuickAmt(${Math.round(totalDue / 2)}, ${totalDue})" class="px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-[10px] cursor-pointer">অর্ধেক</button>
-                <button type="button" onclick="setCustDueQuickAmt(${totalDue}, ${totalDue})" class="px-2 py-0.5 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-extrabold text-[10px] cursor-pointer">পুরোটা</button>
-              </div>
-            </div>
+            <label class="block font-bold text-slate-700 mb-1">জমার পরিমাণ (৳) *</label>
             <input id="cust-due-pay" type="number" min="1" max="${totalDue > 0 ? totalDue : ''}" value="${totalDue}" required oninput="updateCustDueRemPreview(${totalDue})" class="w-full px-3 py-2.5 rounded-xl border-2 border-emerald-500 font-extrabold text-base outline-none" />
           </div>
           <div class="flex justify-end gap-2 pt-1">
@@ -1412,11 +1408,6 @@
           </div>
         </form>
       `, 'max-w-sm');
-    }
-    function setCustDueQuickAmt(amt, totalDue) {
-      const inp = document.getElementById('cust-due-pay');
-      if (inp) inp.value = amt;
-      updateCustDueRemPreview(totalDue);
     }
     function updateCustDueRemPreview(totalDue) {
       const pay = Math.max(0, Number(document.getElementById('cust-due-pay')?.value || 0));
