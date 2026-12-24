@@ -126,6 +126,8 @@
 
     let cloudDb = null, cloudSyncStatus = 'OFFLINE', isApplyingCloudUpdate = false, adminPinUnlocked = false;
     let activePosTab = 'TAILOR', posSearchTerm = '', posHistoryExpandedOrderId = null, cartItems = [], editingOrderId = null;
+    // Step 1: Nonce for preventing Chrome Autofill on customer inputs
+    let posFormNonce = Date.now();
     let dashPreset = 'TODAY', dashFromDate = new Date().toISOString().split('T')[0], dashToDate = new Date().toISOString().split('T')[0];
     let cuttingFilter = 'PENDING', cuttingSearch = '', customerSearch = '';
     let activeReportCategory = 'HUB', activeReportSubTab = 'TAILOR', reportDropdownOpen = false, reportQuickPreset = 'MONTH';
@@ -266,7 +268,8 @@
           rolePermissions: { MANAGER: { ...DEFAULT_PERMISSIONS.MANAGER, ...(sp.MANAGER || {}) }, KARIGOR: { ...DEFAULT_PERMISSIONS.KARIGOR, ...(sp.KARIGOR || {}) }, FINISHING: { ...DEFAULT_PERMISSIONS.FINISHING, ...(sp.FINISHING || {}) } },
           whatsappApi: { ...fallback.whatsappApi, ...(saved.whatsappApi || {}) },
           smsApi: { ...fallback.smsApi, ...(saved.smsApi || {}) },
-          orderForm: { ...fallback.orderForm, ...(saved.orderForm || {}) },
+          // Always initialize with a clean orderForm on fresh load
+          orderForm: { ...fallback.orderForm },
           garments: Array.isArray(saved.garments) && saved.garments.length ? saved.garments : fallback.garments,
           inventory: Array.isArray(saved.inventory) && saved.inventory.length ? saved.inventory : fallback.inventory,
           orders: Array.isArray(saved.orders) ? saved.orders : fallback.orders,
@@ -546,16 +549,46 @@
     // 3. SHELL, NAVIGATION & ROLE SWITCHING
     // ==========================================
     function navigateToTab(tabId) { state.activeTab = tabId; state.sidebarOpen = false; renderApp(); }
+
+    // Step 1: Hard reset helper for New Order form & state
+    function resetOrderFormState() {
+      editingOrderId = null;
+      cartItems = [];
+      posHistoryExpandedOrderId = null;
+      posFormNonce = Date.now();
+      state.orderForm = {
+        orderDate: new Date().toISOString().split('T')[0],
+        deliveryDate: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
+        customerPhone: '',
+        customerName: '',
+        customerAddress: '',
+        discount: 0,
+        paidAmount: 0,
+        paymentMethod: 'Cash'
+      };
+    }
+
     function startFreshNewOrder() {
       if (!hasPerm('newOrder')) { showToast('⛔ আপনার নতুন অর্ডার নেওয়ার অনুমতি নেই!', 'warn'); return; }
-      editingOrderId = null; cartItems = [];
-      state.orderForm = { orderDate: new Date().toISOString().split('T')[0], deliveryDate: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0], customerPhone: '', customerName: '', customerAddress: '', discount: 0, paidAmount: 0, paymentMethod: 'Cash' };
+      resetOrderFormState();
       navigateToTab('new-order');
+      // Extra DOM cleanup against aggressive browser autofill
+      setTimeout(() => {
+        const p = document.getElementById('pos-cust-phone');
+        const n = document.getElementById('pos-cust-name');
+        const a = document.getElementById('pos-cust-addr');
+        if (p) p.value = '';
+        if (n) n.value = '';
+        if (a) a.value = '';
+        renderPosPastOrdersBox();
+      }, 30);
     }
+
     function cloneOrderToNewOrder(orderId) {
       if (!hasPerm('newOrder')) { showToast('⛔ আপনার নতুন অর্ডার নেওয়ার অনুমতি নেই!', 'warn'); return; }
       const ord = state.orders.find((o) => o.id === orderId); if (!ord) return;
       editingOrderId = null;
+      posFormNonce = Date.now();
       cartItems = (ord.items || []).map((it, idx) => ({ ...JSON.parse(JSON.stringify(it)), uid: 'CART-' + Date.now() + '-' + idx, cuttingDone: false, sewingDoneBy: '', completeDoneBy: '' }));
       state.orderForm = { orderDate: new Date().toISOString().split('T')[0], deliveryDate: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0], customerPhone: ord.customerPhone || '', customerName: ord.customerName || '', customerAddress: ord.customerAddress || '', discount: 0, paidAmount: 0, paymentMethod: 'Cash' };
       closeModal(); showToast('♻️ পুরনো অর্ডারের সব মাপ ও ডিজাইন কপি হয়েছে!', 'success'); navigateToTab('new-order');
@@ -823,16 +856,16 @@
               <div class="p-3.5 rounded-2xl bg-gradient-to-br from-emerald-50 via-teal-50/60 to-amber-50/70 border-2 border-emerald-300 shadow-inner space-y-3">
                 <div class="relative">
                   <label class="block text-xs font-extrabold text-emerald-950 mb-1">📞 মোবাইল নম্বর *</label>
-                  <input id="pos-cust-phone" type="tel" autocomplete="off" value="${escapeHtmlAttr(state.orderForm.customerPhone)}" oninput="handleCustomerPhoneLookup(this.value)" placeholder="017XXXXXXXX" class="w-full px-3.5 py-2.5 rounded-xl border-2 border-emerald-500 bg-white text-base font-extrabold text-slate-900 outline-none focus:ring-2 focus:ring-emerald-400" />
+                  <input id="pos-cust-phone" name="alk_phone_${posFormNonce}" type="tel" autocomplete="new-password" autocorrect="off" spellcheck="false" data-lpignore="true" value="${escapeHtmlAttr(state.orderForm.customerPhone)}" oninput="handleCustomerPhoneLookup(this.value)" placeholder="017XXXXXXXX" class="w-full px-3.5 py-2.5 rounded-xl border-2 border-emerald-500 bg-white text-base font-extrabold text-slate-900 outline-none focus:ring-2 focus:ring-emerald-400" />
                   <div id="pos-cust-suggestions" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-emerald-400 rounded-xl shadow-xl z-20 max-h-44 overflow-y-auto"></div>
                 </div>
                 <div>
                   <label class="block text-xs font-extrabold text-amber-950 mb-1">👤 কাস্টমারের নাম *</label>
-                  <input id="pos-cust-name" type="text" autocomplete="off" value="${escapeHtmlAttr(state.orderForm.customerName)}" oninput="state.orderForm.customerName=this.value;" placeholder="কাস্টমারের নাম লিখুন..." class="w-full px-3.5 py-2.5 rounded-xl border-2 border-amber-400 bg-white text-base font-extrabold text-slate-900 outline-none focus:ring-2 focus:ring-amber-300" />
+                  <input id="pos-cust-name" name="alk_name_${posFormNonce}" type="text" autocomplete="new-password" autocorrect="off" spellcheck="false" data-lpignore="true" value="${escapeHtmlAttr(state.orderForm.customerName)}" oninput="state.orderForm.customerName=this.value;" placeholder="কাস্টমারের নাম লিখুন..." class="w-full px-3.5 py-2.5 rounded-xl border-2 border-amber-400 bg-white text-base font-extrabold text-slate-900 outline-none focus:ring-2 focus:ring-amber-300" />
                 </div>
                 <div>
                   <label class="block text-xs font-extrabold text-teal-950 mb-1">📍 ঠিকানা (ঐচ্ছিক)</label>
-                  <input id="pos-cust-addr" type="text" autocomplete="off" value="${escapeHtmlAttr(state.orderForm.customerAddress)}" oninput="state.orderForm.customerAddress=this.value;" placeholder="গ্রাম / বাজার / এলাকা লিখুন" class="w-full px-3.5 py-2.5 rounded-xl border-2 border-teal-300 bg-white text-sm font-bold text-slate-800 outline-none focus:ring-2 focus:ring-teal-300" />
+                  <input id="pos-cust-addr" name="alk_addr_${posFormNonce}" type="text" autocomplete="new-password" autocorrect="off" spellcheck="false" data-lpignore="true" value="${escapeHtmlAttr(state.orderForm.customerAddress)}" oninput="state.orderForm.customerAddress=this.value;" placeholder="গ্রাম / বাজার / এলাকা লিখুন" class="w-full px-3.5 py-2.5 rounded-xl border-2 border-teal-300 bg-white text-sm font-bold text-slate-800 outline-none focus:ring-2 focus:ring-teal-300" />
                 </div>
               </div>
               <div id="pos-past-orders-box">${getPosPastOrdersBoxHtml()}</div>
@@ -919,7 +952,6 @@
       const grm = state.garments.find((g) => g.id === garmentId); if (!grm) return;
       const existing = editCartUid ? cartItems.find((c) => c.uid === editCartUid) : null;
       const fabrics = state.inventory.filter((i) => i.category === 'Fabrics');
-      // Only load previous measurements when explicitly editing an existing cart item (or cloned from past orders)
       let prevMeas = existing?.measurements || {}, prevDesigns = existing?.selectedDesigns || [], prevCustomSelections = existing?.customSelections || {}, prevExtraNote = existing?.extraNote || '', prevTagNote = existing?.tagNote || '', prevPriority = existing?.priority || 'Normal', prevGroupName = existing?.groupName || '';
       const basePrice = Number(grm.price || 0), baseKarFee = Number(grm.karigorFee || 0), customDropdowns = Array.isArray(grm.customDropdowns) ? grm.customDropdowns : [];
       openModal(`
@@ -1022,7 +1054,10 @@
           if (newCust) { newCust.name = name; newCust.address = state.orderForm.customerAddress || newCust.address; newCust.due = Number(newCust.due || 0) + Number(bd.due || 0); }
           else state.customers.unshift({ id: 'CUST-' + Date.now(), name, phone, address: state.orderForm.customerAddress || '', due: Number(bd.due || 0) });
           state.orders[idx] = { ...oldOrd, orderDate: state.orderForm.orderDate, deliveryDate: deliv, customerPhone: phone, customerName: name, customerAddress: state.orderForm.customerAddress || '', items: JSON.parse(JSON.stringify(cartItems)), discount: Number(state.orderForm.discount || 0), paidAmount: Number(state.orderForm.paidAmount || 0), paymentMethod: state.orderForm.paymentMethod || 'Cash' };
-          const savedId = editingOrderId; editingOrderId = null; cartItems = []; persistState(savedId); showToast('অর্ডার সফলভাবে আপডেট হয়েছে!', 'success'); navigateToTab(hasPerm('viewOrders') ? 'orders' : 'cutting'); printOrderMemo(savedId); return;
+          const savedId = editingOrderId;
+          // Step 1: Hard reset form immediately after saving update
+          resetOrderFormState();
+          persistState(savedId); showToast('অর্ডার সফলভাবে আপডেট হয়েছে!', 'success'); navigateToTab(hasPerm('viewOrders') ? 'orders' : 'cutting'); printOrderMemo(savedId); return;
         }
       }
       const { newId, serial } = getNextUniqueOrderId();
@@ -1031,7 +1066,10 @@
       if (ec) { ec.name = name; ec.address = state.orderForm.customerAddress || ec.address; ec.due = Number(ec.due || 0) + Number(bd.due || 0); }
       else state.customers.unshift({ id: 'CUST-' + Date.now(), name, phone, address: state.orderForm.customerAddress || '', due: Number(bd.due || 0) });
       const newOrd = { id: newId, orderDate: state.orderForm.orderDate, createdAt: new Date().toISOString(), deliveryDate: deliv, customerPhone: phone, customerName: name, customerAddress: state.orderForm.customerAddress || '', items: JSON.parse(JSON.stringify(cartItems)), discount: Number(state.orderForm.discount || 0), paidAmount: Number(state.orderForm.paidAmount || 0), paymentMethod: state.orderForm.paymentMethod || 'Cash', status: 'Cutting' };
-      state.orders.unshift(newOrd); cartItems = []; persistState(newId);
+      state.orders.unshift(newOrd);
+      // Step 1: Hard reset form immediately after creating new order
+      resetOrderFormState();
+      persistState(newId);
       if (state.smsApi?.enabled) dispatchOrderSms(newOrd, 'ORDER', true);
       showToast(`মেমো #${serial} সফলভাবে সেভ হয়েছে!`, 'success'); navigateToTab(hasPerm('viewOrders') ? 'orders' : 'cutting'); printOrderMemo(newId);
     }
@@ -1321,7 +1359,7 @@
       const delCount = Array.isArray(state.deletedOrders) ? state.deletedOrders.length : 0;
       return `<div class="space-y-4"><div class="bg-white rounded-2xl p-4 border shadow-2xs flex flex-wrap justify-between gap-2 text-xs"><div class="flex flex-wrap gap-1.5">${[['ALL','সব অর্ডার'],['Cutting','✂️ কাটিং'],['Sewing','🪡 সেলাই'],['Ready','✨ Ready'],['Delivered','📦 ডেলিভারি']].map(([k,l])=>`<button type="button" onclick="state.orderStatusFilter='${k}'; renderApp();" class="px-3 py-1.5 rounded-xl font-extrabold cursor-pointer ${sf===k?'bg-emerald-800 text-amber-300':'bg-slate-100 text-slate-700'}">${l}</button>`).join('')}${isMasterAdmin()?`<button type="button" onclick="openRecycleBinModal()" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 font-extrabold cursor-pointer">🗑️ রিসাইকেল বিন (${toBnNum(delCount)})</button>`:''}</div><input id="order-search-inp" type="text" value="${escapeHtmlAttr(state.orderSearch||'')}" oninput="state.orderSearch=this.value; renderApp();" placeholder="মেমো, নাম বা মোবাইল..." class="px-3 py-2 rounded-xl border font-bold" /></div><div class="space-y-2.5">${filtered.length===0?`<div class="bg-white rounded-2xl p-10 text-center text-xs text-slate-400 border">কোনো অর্ডার পাওয়া যায়নি।</div>`:filtered.map((o)=>{ const bd=calculateFinancials([o]).orderBreakdown[0], urg=getDeliveryUrgencyInfo(o), ti=(o.items||[]).filter((it)=>it.type==='tailor'), acd=ti.length>0&&ti.every((it)=>it.cuttingDone||it.sewingDoneBy||it.completeDoneBy), mode=o.status==='Ready'?'READY':o.status==='Delivered'?'DELIVERED':'ORDER'; return `<div class="bg-white rounded-2xl p-4 border shadow-2xs space-y-2.5 text-xs"><div class="flex flex-wrap justify-between gap-2"><div><div class="flex flex-wrap items-center gap-1.5"><span class="px-2 py-0.5 rounded bg-slate-900 text-amber-300 font-extrabold">#${String(o.id||'').replace('ORD-','')}</span><span class="font-extrabold text-sm">${o.customerName}</span><span class="text-slate-600 font-bold">(${o.customerPhone})</span>${urg.badgeHtml}<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-900">${o.status}</span></div><div class="text-[11px] font-bold text-slate-600 mt-1">ডেলিভারি: <span class="text-emerald-800">${formatDateNice(o.deliveryDate)}</span> • ${(o.items||[]).map((i)=>`${i.name} (x${toBnNum(i.qty)})`).join(', ')}</div></div><div class="text-right font-extrabold"><div>মোট: ${formatTk(bd.netTotal)}</div><div class="text-emerald-700">জমা: ${formatTk(o.paidAmount)}</div><div class="${bd.due>0?'text-rose-600':'text-emerald-700'}">বাকি: ${formatTk(bd.due)}</div></div></div><div class="flex flex-wrap justify-between gap-2 pt-2 border-t"><div class="flex flex-wrap gap-1.5"><button type="button" onclick="openOrderMeasurementsViewModal('${o.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 font-extrabold cursor-pointer">📏 মাপ</button><button type="button" onclick="printOrderMemo('${o.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-amber-300 font-extrabold cursor-pointer">🖨️ মেমো</button><button type="button" onclick="dispatchAutomatedWhatsApp(state.orders.find(x=>x.id==='${o.id}'),'${mode}')" class="px-2.5 py-1.5 rounded-lg bg-green-600 text-white font-extrabold cursor-pointer">📲 WhatsApp</button><button type="button" onclick="dispatchOrderSms(state.orders.find(x=>x.id==='${o.id}'),'${mode}',false)" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white font-extrabold cursor-pointer">📩 SMS</button>${hasPerm('newOrder')?`<button type="button" onclick="editExistingOrder('${o.id}')" class="px-2.5 py-1.5 rounded-lg bg-blue-50 text-blue-800 border border-blue-200 font-extrabold cursor-pointer">✏️ এডিট</button>`:''}${isMasterAdmin()?`<button type="button" onclick="openDeleteOrderModal('${o.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 font-extrabold cursor-pointer">🗑️ ডিলিট</button>`:''}</div><div class="flex gap-1.5">${ti.length>0&&!acd&&hasPerm('cuttingDone')?`<button type="button" onclick="markOrderCuttingDone('${o.id}')" class="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-extrabold cursor-pointer">✂️ কাটিং ডান</button>`:''}${o.status!=='Delivered'&&hasPerm('delivery')?`<button type="button" onclick="openDeliveryCheckoutModal('${o.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-extrabold cursor-pointer">📦 ডেলিভারি দিন</button>`:''}</div></div></div>`; }).join('')}</div></div>`;
     }
-    function editExistingOrder(id) { if (!hasPerm('newOrder')) return; const o = state.orders.find((x) => x.id === id); if (!o) return; editingOrderId = o.id; cartItems = JSON.parse(JSON.stringify(o.items || [])); state.orderForm = { orderDate: o.orderDate, deliveryDate: o.deliveryDate, customerPhone: o.customerPhone || '', customerName: o.customerName || '', customerAddress: o.customerAddress || '', discount: Number(o.discount || 0), paidAmount: Number(o.paidAmount || 0), paymentMethod: o.paymentMethod || 'Cash' }; navigateToTab('new-order'); }
+    function editExistingOrder(id) { if (!hasPerm('newOrder')) return; const o = state.orders.find((x) => x.id === id); if (!o) return; editingOrderId = o.id; posFormNonce = Date.now(); cartItems = JSON.parse(JSON.stringify(o.items || [])); state.orderForm = { orderDate: o.orderDate, deliveryDate: o.deliveryDate, customerPhone: o.customerPhone || '', customerName: o.customerName || '', customerAddress: o.customerAddress || '', discount: Number(o.discount || 0), paidAmount: Number(o.paidAmount || 0), paymentMethod: o.paymentMethod || 'Cash' }; navigateToTab('new-order'); }
     function openDeliveryCheckoutModal(id) {
       if (!hasPerm('delivery')) { showToast('⛔ আপনার ডেলিভারি দেওয়ার অনুমতি নেই!', 'warn'); return; }
       const o = state.orders.find((x) => x.id === id); if (!o) return; const bd = calculateFinancials([o]).orderBreakdown[0];
@@ -2196,7 +2234,7 @@
       `;
     }
     function openResetAllDataModal() { openModal(`<div class="px-5 py-4 border-b bg-rose-700 text-white"><h3 class="text-sm font-extrabold">⚠️ সব ডাটা রিসেট?</h3></div><div class="p-5 flex justify-end gap-2 text-xs"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded border font-bold cursor-pointer">বাতিল</button><button type="button" onclick="confirmResetAllData()" class="px-4 py-2 rounded bg-rose-700 text-white font-bold cursor-pointer">✓ রিসেট</button></div>`, 'max-w-sm'); }
-    function confirmResetAllData() { safeRemoveItem(STORAGE_KEY); state = loadInitialState(); cartItems = []; editingOrderId = null; persistState(); closeModal(); renderApp(); }
+    function confirmResetAllData() { safeRemoveItem(STORAGE_KEY); state = loadInitialState(); resetOrderFormState(); persistState(); closeModal(); renderApp(); }
 
     function bootAlKarimErpApp() {
       try { renderApp(); } catch (err) {
