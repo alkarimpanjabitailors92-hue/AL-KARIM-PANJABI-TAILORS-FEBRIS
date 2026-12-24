@@ -858,9 +858,9 @@
       const fCount = state.inventory.filter((i) => i.category === 'Fabrics').length, pCount = state.inventory.filter((i) => i.category === 'Product').length;
       const subTotal = cartItems.reduce((s, it) => s + Number(it.price || 0) * Number(it.qty || 1), 0), disc = Math.max(0, Number(state.orderForm.discount || 0)), netTotal = Math.max(0, subTotal - disc), paid = Math.max(0, Number(state.orderForm.paidAmount || 0)), due = Math.max(0, netTotal - paid);
       return `
-        <div class="space-y-3 lg:h-[calc(100vh-105px)] lg:flex lg:flex-col lg:space-y-2.5 lg:overflow-hidden">
+        <div class="space-y-3 lg:flex lg:flex-col lg:space-y-2.5">
           ${editingOrderId ? `<div class="shrink-0 p-2.5 rounded-xl bg-amber-100 border border-amber-300 text-amber-950 text-xs font-extrabold flex justify-between items-center"><span>🔄 অর্ডার এডিট মোড চালু — মেমো #${editingOrderId.replace('ORD-', '')}</span><button type="button" onclick="startFreshNewOrder()" class="px-3 py-1 rounded-lg bg-white border font-bold cursor-pointer">নতুন অর্ডারে ফিরুন</button></div>` : ''}
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:flex-1 lg:min-h-0">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:h-[calc(100vh-125px)] lg:min-h-[540px]">
             <div class="order-1 lg:col-span-6 bg-white rounded-2xl p-3 border shadow-2xs text-xs flex flex-col gap-2 lg:h-full lg:min-h-0">
               <div class="shrink-0 font-extrabold text-sm border-b pb-1.5 flex items-center justify-between">
                 <span>🧾 কাস্টমার তথ্য ও স্মার্ট কার্ট</span>
@@ -885,8 +885,8 @@
                   <input id="pos-cust-addr" name="alk_addr_${posFormNonce}" type="text" autocomplete="new-password" autocorrect="off" spellcheck="false" data-lpignore="true" value="${escapeHtmlAttr(state.orderForm.customerAddress)}" oninput="state.orderForm.customerAddress=this.value;" placeholder="গ্রাম / বাজার / এলাকা লিখুন" class="w-full px-2.5 py-1.5 rounded-lg border border-teal-300 bg-white text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-teal-300" />
                 </div>
               </div>
-              <div id="pos-past-orders-box" class="shrink-0 empty:hidden max-h-28 overflow-y-auto">${getPosPastOrdersBoxHtml()}</div>
-              <div class="border rounded-xl bg-slate-50 overflow-x-auto overflow-y-auto flex-1 min-h-[120px]">
+              <div id="pos-past-orders-box" class="shrink-0 empty:hidden max-h-24 overflow-y-auto">${getPosPastOrdersBoxHtml()}</div>
+              <div class="border rounded-xl bg-slate-50 overflow-x-auto overflow-y-auto flex-1 min-h-0">
                 ${cartItems.length === 0 ? `<div class="py-8 text-center text-slate-400 font-semibold">ডান পাশ থেকে পোশাক বা কাপড় সিলেক্ট করুন</div>` : `
                 <table class="w-full text-left border-collapse text-[11px]">
                   <thead class="bg-slate-200/80 text-slate-800 font-extrabold sticky top-0 z-10">
@@ -928,7 +928,7 @@
                   </tbody>
                 </table>`}
               </div>
-              <div class="shrink-0 pt-2 border-t space-y-2 bg-white">
+              <div class="shrink-0 sticky bottom-0 z-10 pt-2 border-t space-y-2 bg-white">
                 <div class="grid grid-cols-3 gap-2"><div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">ছাড় / Discount</label><input type="number" min="0" value="${state.orderForm.discount || ''}" oninput="state.orderForm.discount=Number(this.value||0); updateNewOrderLiveTotals();" class="w-full px-2.5 py-1.5 rounded-xl border font-bold" /></div><div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">অগ্রিম / জমা (৳)</label><input id="pos-paid-inp" type="number" min="0" value="${state.orderForm.paidAmount || ''}" oninput="state.orderForm.paidAmount=Number(this.value||0); updateNewOrderLiveTotals();" class="w-full px-2.5 py-1.5 rounded-xl border-2 border-emerald-500 font-extrabold" /></div><div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">মাধ্যম</label><select onchange="state.orderForm.paymentMethod=this.value;" class="w-full px-2 py-1.5 rounded-xl border font-bold"><option value="Cash" ${state.orderForm.paymentMethod==='Cash'?'selected':''}>Cash</option><option value="bKash" ${state.orderForm.paymentMethod==='bKash'?'selected':''}>bKash</option><option value="Nagad" ${state.orderForm.paymentMethod==='Nagad'?'selected':''}>Nagad</option><option value="Bank" ${state.orderForm.paymentMethod==='Bank'?'selected':''}>Bank</option></select></div></div>
                 <div class="grid grid-cols-2 gap-2"><div class="p-2 rounded-xl bg-slate-100 border flex items-center justify-between"><span class="text-[10px] font-bold text-slate-600">সর্বমোট বিল</span><span id="pos-net-total-val" class="text-sm font-extrabold">${formatTk(netTotal)}</span></div><div id="pos-due-box" class="p-2 rounded-xl ${due > 0 ? 'bg-rose-50 border-rose-200' : 'bg-emerald-50 border-emerald-200'} border flex items-center justify-between"><span class="text-[10px] font-bold ${due > 0 ? 'text-rose-700' : 'text-emerald-700'}">বাকি (Due)</span><span id="pos-due-val" class="text-sm font-extrabold ${due > 0 ? 'text-rose-700' : 'text-emerald-800'}">${formatTk(due)}</span></div></div>
                 <div class="flex gap-2"><button type="button" onclick="applyFullPaidToNewOrder()" class="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 font-extrabold cursor-pointer">পুরো টাকা জমা</button><button type="button" onclick="confirmAndSaveOrder()" class="flex-1 py-2 rounded-xl royal-gradient text-amber-300 font-extrabold text-sm shadow cursor-pointer">${editingOrderId ? '✓ অর্ডার আপডেট করুন' : '✓ অর্ডার সেভ ও মেমো প্রিন্ট'}</button></div>
