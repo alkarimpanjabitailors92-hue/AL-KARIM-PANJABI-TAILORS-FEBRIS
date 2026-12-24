@@ -1035,7 +1035,12 @@
       const existing = editCartUid ? cartItems.find((c) => c.uid === editCartUid) : null;
       const measurements = {}; let hasAny = false;
       document.querySelectorAll('.grm-meas-field').forEach((inp) => { const v = inp.value.trim(); measurements[inp.getAttribute('data-field')] = v; if (v !== '') hasAny = true; });
-      if (!hasAny) { showToast('ℹ️ মাপের ঘর খালি রেখেই কার্টে যোগ করা হয়েছে (পরে মাপ আপডেট করতে পারবেন)।', 'success'); }
+      if (!hasAny) {
+        showToast('⛔ অন্তত একটি মাপ লিখুন! মাপ ছাড়া কার্টে যোগ করা যাবে না।', 'warn');
+        const firstField = document.querySelector('.grm-meas-field');
+        if (firstField) firstField.focus();
+        return;
+      }
       const selectedDesigns = []; document.querySelectorAll('.grm-design-chk:checked').forEach((chk) => selectedDesigns.push(chk.value));
       const customSelections = {}, customNotes = [], autoTagParts = [];
       document.querySelectorAll('.grm-custom-dd').forEach((inp) => {
