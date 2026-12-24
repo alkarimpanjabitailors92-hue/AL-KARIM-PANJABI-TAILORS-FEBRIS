@@ -307,6 +307,7 @@
       state.orders.forEach((ord) => { if (ord && ord.id) syncSingleOrderToCloud(ord); });
     }
     function persistState(changedOrderId = '') {
+      reconcileCustomerDues();
       try { safeSetItem(STORAGE_KEY, JSON.stringify({ ...state, activeTab: (isKarigorAdmin() || isFinishingAdmin()) ? 'cutting' : 'dashboard', sidebarOpen: false })); } catch (err) {}
       if (cloudDb && !isApplyingCloudUpdate) {
         if (changedOrderId) { const targetOrd = (state.orders || []).find((o) => o.id === changedOrderId); if (targetOrd) syncSingleOrderToCloud(targetOrd); }
@@ -420,6 +421,22 @@
     function requireMasterGuard(actionLabel) { if (!isMasterAdmin()) { showToast(`⛔ শুধুমাত্র মাস্টার অ্যাডমিন ${actionLabel} করতে পারবেন!`, 'warn'); return false; } return true; }
     function escapeHtmlAttr(str) { return String(str ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
     function normalizeSearchText(val) { return toEnNum(String(val ?? '')).trim().toLowerCase(); }
+
+    // Step 2: Reconcile every customer's due strictly from actual orders
+    function reconcileCustomerDues() {
+      if (!Array.isArray(state.customers)) state.customers = [];
+      const dueMap = {};
+      (state.orders || []).forEach((ord) => {
+        const phone = toEnNum(String(ord.customerPhone || '')).replace(/\D/g, '');
+        if (!phone) return;
+        const bd = calculateFinancials([ord]).orderBreakdown[0];
+        dueMap[phone] = Number(dueMap[phone] || 0) + Number(bd.due || 0);
+      });
+      state.customers.forEach((c) => {
+        const phone = toEnNum(String(c.phone || '')).replace(/\D/g, '');
+        c.due = phone ? Math.round(Number(dueMap[phone] || 0)) : 0;
+      });
+    }
 
     function getDeliveryUrgencyInfo(ord) {
       if (!ord || ord.status === 'Delivered' || ord.status === 'Ready') return { daysLeft: 999, badgeHtml: '' };
@@ -841,36 +858,36 @@
       const fCount = state.inventory.filter((i) => i.category === 'Fabrics').length, pCount = state.inventory.filter((i) => i.category === 'Product').length;
       const subTotal = cartItems.reduce((s, it) => s + Number(it.price || 0) * Number(it.qty || 1), 0), disc = Math.max(0, Number(state.orderForm.discount || 0)), netTotal = Math.max(0, subTotal - disc), paid = Math.max(0, Number(state.orderForm.paidAmount || 0)), due = Math.max(0, netTotal - paid);
       return `
-        <div class="space-y-4">
-          ${editingOrderId ? `<div class="p-3 rounded-xl bg-amber-100 border border-amber-300 text-amber-950 text-xs font-extrabold flex justify-between items-center"><span>🔄 অর্ডার এডিট মোড চালু — মেমো #${editingOrderId.replace('ORD-', '')}</span><button type="button" onclick="startFreshNewOrder()" class="px-3 py-1 rounded-lg bg-white border font-bold cursor-pointer">নতুন অর্ডারে ফিরুন</button></div>` : ''}
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            <div class="order-1 lg:col-span-6 bg-white rounded-2xl p-4 border shadow-2xs space-y-3 text-xs flex flex-col">
-              <div class="font-extrabold text-sm border-b pb-2 flex items-center justify-between">
+        <div class="space-y-3 lg:h-[calc(100vh-105px)] lg:flex lg:flex-col lg:space-y-2.5 lg:overflow-hidden">
+          ${editingOrderId ? `<div class="shrink-0 p-2.5 rounded-xl bg-amber-100 border border-amber-300 text-amber-950 text-xs font-extrabold flex justify-between items-center"><span>🔄 অর্ডার এডিট মোড চালু — মেমো #${editingOrderId.replace('ORD-', '')}</span><button type="button" onclick="startFreshNewOrder()" class="px-3 py-1 rounded-lg bg-white border font-bold cursor-pointer">নতুন অর্ডারে ফিরুন</button></div>` : ''}
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:flex-1 lg:min-h-0">
+            <div class="order-1 lg:col-span-6 bg-white rounded-2xl p-3 border shadow-2xs text-xs flex flex-col gap-2 lg:h-full lg:min-h-0">
+              <div class="shrink-0 font-extrabold text-sm border-b pb-1.5 flex items-center justify-between">
                 <span>🧾 কাস্টমার তথ্য ও স্মার্ট কার্ট</span>
                 <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[11px] font-extrabold">${toBnNum(cartItems.length)} টি আইটেম</span>
               </div>
-              <div class="grid grid-cols-2 gap-2">
-                <div><label class="block font-bold text-slate-600 mb-1">অর্ডার তারিখ</label><input type="date" value="${state.orderForm.orderDate}" onchange="state.orderForm.orderDate=this.value;" class="w-full px-2.5 py-2 rounded-xl border font-bold bg-slate-50" /></div>
-                <div><label class="block font-bold text-emerald-800 mb-1">ডেলিভারি তারিখ *</label><input type="date" value="${state.orderForm.deliveryDate}" onchange="state.orderForm.deliveryDate=this.value;" class="w-full px-2.5 py-2 rounded-xl border-2 border-emerald-500 font-extrabold bg-emerald-50/60" /></div>
+              <div class="shrink-0 grid grid-cols-2 gap-2">
+                <div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">অর্ডার তারিখ</label><input type="date" value="${state.orderForm.orderDate}" onchange="state.orderForm.orderDate=this.value;" class="w-full px-2 py-1.5 rounded-lg border font-bold bg-slate-50" /></div>
+                <div><label class="block text-[10px] font-bold text-emerald-800 mb-0.5">ডেলিভারি তারিখ *</label><input type="date" value="${state.orderForm.deliveryDate}" onchange="state.orderForm.deliveryDate=this.value;" class="w-full px-2 py-1.5 rounded-lg border-2 border-emerald-500 font-extrabold bg-emerald-50/60" /></div>
               </div>
-              <div class="p-3.5 rounded-2xl bg-gradient-to-br from-emerald-50 via-teal-50/60 to-amber-50/70 border-2 border-emerald-300 shadow-inner space-y-3">
+              <div class="shrink-0 p-2.5 rounded-xl bg-gradient-to-br from-emerald-50 via-teal-50/60 to-amber-50/70 border border-emerald-300 shadow-inner grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div class="relative">
-                  <label class="block text-xs font-extrabold text-emerald-950 mb-1">📞 মোবাইল নম্বর *</label>
-                  <input id="pos-cust-phone" name="alk_phone_${posFormNonce}" type="tel" autocomplete="new-password" autocorrect="off" spellcheck="false" data-lpignore="true" value="${escapeHtmlAttr(state.orderForm.customerPhone)}" oninput="handleCustomerPhoneLookup(this.value)" placeholder="017XXXXXXXX" class="w-full px-3.5 py-2.5 rounded-xl border-2 border-emerald-500 bg-white text-base font-extrabold text-slate-900 outline-none focus:ring-2 focus:ring-emerald-400" />
+                  <label class="block text-[10px] font-extrabold text-emerald-950 mb-0.5">📞 মোবাইল নম্বর *</label>
+                  <input id="pos-cust-phone" name="alk_phone_${posFormNonce}" type="tel" autocomplete="new-password" autocorrect="off" spellcheck="false" data-lpignore="true" value="${escapeHtmlAttr(state.orderForm.customerPhone)}" oninput="handleCustomerPhoneLookup(this.value)" placeholder="017XXXXXXXX" class="w-full px-2.5 py-1.5 rounded-lg border-2 border-emerald-500 bg-white text-sm font-extrabold text-slate-900 outline-none focus:ring-2 focus:ring-emerald-400" />
                   <div id="pos-cust-suggestions" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-emerald-400 rounded-xl shadow-xl z-20 max-h-44 overflow-y-auto"></div>
                 </div>
                 <div>
-                  <label class="block text-xs font-extrabold text-amber-950 mb-1">👤 কাস্টমারের নাম *</label>
-                  <input id="pos-cust-name" name="alk_name_${posFormNonce}" type="text" autocomplete="new-password" autocorrect="off" spellcheck="false" data-lpignore="true" value="${escapeHtmlAttr(state.orderForm.customerName)}" oninput="state.orderForm.customerName=this.value;" placeholder="কাস্টমারের নাম লিখুন..." class="w-full px-3.5 py-2.5 rounded-xl border-2 border-amber-400 bg-white text-base font-extrabold text-slate-900 outline-none focus:ring-2 focus:ring-amber-300" />
+                  <label class="block text-[10px] font-extrabold text-amber-950 mb-0.5">👤 কাস্টমারের নাম *</label>
+                  <input id="pos-cust-name" name="alk_name_${posFormNonce}" type="text" autocomplete="new-password" autocorrect="off" spellcheck="false" data-lpignore="true" value="${escapeHtmlAttr(state.orderForm.customerName)}" oninput="state.orderForm.customerName=this.value;" placeholder="কাস্টমারের নাম লিখুন..." class="w-full px-2.5 py-1.5 rounded-lg border-2 border-amber-400 bg-white text-sm font-extrabold text-slate-900 outline-none focus:ring-2 focus:ring-amber-300" />
                 </div>
-                <div>
-                  <label class="block text-xs font-extrabold text-teal-950 mb-1">📍 ঠিকানা (ঐচ্ছিক)</label>
-                  <input id="pos-cust-addr" name="alk_addr_${posFormNonce}" type="text" autocomplete="new-password" autocorrect="off" spellcheck="false" data-lpignore="true" value="${escapeHtmlAttr(state.orderForm.customerAddress)}" oninput="state.orderForm.customerAddress=this.value;" placeholder="গ্রাম / বাজার / এলাকা লিখুন" class="w-full px-3.5 py-2.5 rounded-xl border-2 border-teal-300 bg-white text-sm font-bold text-slate-800 outline-none focus:ring-2 focus:ring-teal-300" />
+                <div class="sm:col-span-2">
+                  <label class="block text-[10px] font-extrabold text-teal-950 mb-0.5">📍 ঠিকানা (ঐচ্ছিক)</label>
+                  <input id="pos-cust-addr" name="alk_addr_${posFormNonce}" type="text" autocomplete="new-password" autocorrect="off" spellcheck="false" data-lpignore="true" value="${escapeHtmlAttr(state.orderForm.customerAddress)}" oninput="state.orderForm.customerAddress=this.value;" placeholder="গ্রাম / বাজার / এলাকা লিখুন" class="w-full px-2.5 py-1.5 rounded-lg border border-teal-300 bg-white text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-teal-300" />
                 </div>
               </div>
-              <div id="pos-past-orders-box">${getPosPastOrdersBoxHtml()}</div>
-              <div class="border rounded-xl bg-slate-50 overflow-x-auto max-h-64 overflow-y-auto">
-                ${cartItems.length === 0 ? `<div class="py-6 text-center text-slate-400 font-semibold">ডান পাশ থেকে পোশাক বা কাপড় সিলেক্ট করুন</div>` : `
+              <div id="pos-past-orders-box" class="shrink-0 empty:hidden max-h-28 overflow-y-auto">${getPosPastOrdersBoxHtml()}</div>
+              <div class="border rounded-xl bg-slate-50 overflow-x-auto overflow-y-auto flex-1 min-h-[120px]">
+                ${cartItems.length === 0 ? `<div class="py-8 text-center text-slate-400 font-semibold">ডান পাশ থেকে পোশাক বা কাপড় সিলেক্ট করুন</div>` : `
                 <table class="w-full text-left border-collapse text-[11px]">
                   <thead class="bg-slate-200/80 text-slate-800 font-extrabold sticky top-0 z-10">
                     <tr>
@@ -911,11 +928,19 @@
                   </tbody>
                 </table>`}
               </div>
-              <div class="grid grid-cols-3 gap-2"><div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">ছাড় / Discount</label><input type="number" min="0" value="${state.orderForm.discount || ''}" oninput="state.orderForm.discount=Number(this.value||0); updateNewOrderLiveTotals();" class="w-full px-2.5 py-1.5 rounded-xl border font-bold" /></div><div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">অগ্রিম / জমা (৳)</label><input id="pos-paid-inp" type="number" min="0" value="${state.orderForm.paidAmount || ''}" oninput="state.orderForm.paidAmount=Number(this.value||0); updateNewOrderLiveTotals();" class="w-full px-2.5 py-1.5 rounded-xl border-2 border-emerald-500 font-extrabold" /></div><div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">মাধ্যম</label><select onchange="state.orderForm.paymentMethod=this.value;" class="w-full px-2 py-1.5 rounded-xl border font-bold"><option value="Cash" ${state.orderForm.paymentMethod==='Cash'?'selected':''}>Cash</option><option value="bKash" ${state.orderForm.paymentMethod==='bKash'?'selected':''}>bKash</option><option value="Nagad" ${state.orderForm.paymentMethod==='Nagad'?'selected':''}>Nagad</option><option value="Bank" ${state.orderForm.paymentMethod==='Bank'?'selected':''}>Bank</option></select></div></div>
-              <div class="grid grid-cols-2 gap-2"><div class="p-2 rounded-xl bg-slate-100 border"><div class="text-[10px] font-bold text-slate-600">সর্বমোট বিল</div><div id="pos-net-total-val" class="text-sm font-extrabold">${formatTk(netTotal)}</div></div><div id="pos-due-box" class="p-2 rounded-xl ${due > 0 ? 'bg-rose-50 border-rose-200' : 'bg-emerald-50 border-emerald-200'} border text-right"><div class="text-[10px] font-bold ${due > 0 ? 'text-rose-700' : 'text-emerald-700'}">বাকি (Due)</div><div id="pos-due-val" class="text-sm font-extrabold ${due > 0 ? 'text-rose-700' : 'text-emerald-800'}">${formatTk(due)}</div></div></div>
-              <div class="flex gap-2"><button type="button" onclick="applyFullPaidToNewOrder()" class="px-3 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 font-extrabold cursor-pointer">পুরো টাকা জমা</button><button type="button" onclick="confirmAndSaveOrder()" class="flex-1 py-2.5 rounded-xl royal-gradient text-amber-300 font-extrabold text-sm shadow cursor-pointer">${editingOrderId ? '✓ অর্ডার আপডেট করুন' : '✓ অর্ডার সেভ ও মেমো প্রিন্ট'}</button></div>
+              <div class="shrink-0 pt-2 border-t space-y-2 bg-white">
+                <div class="grid grid-cols-3 gap-2"><div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">ছাড় / Discount</label><input type="number" min="0" value="${state.orderForm.discount || ''}" oninput="state.orderForm.discount=Number(this.value||0); updateNewOrderLiveTotals();" class="w-full px-2.5 py-1.5 rounded-xl border font-bold" /></div><div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">অগ্রিম / জমা (৳)</label><input id="pos-paid-inp" type="number" min="0" value="${state.orderForm.paidAmount || ''}" oninput="state.orderForm.paidAmount=Number(this.value||0); updateNewOrderLiveTotals();" class="w-full px-2.5 py-1.5 rounded-xl border-2 border-emerald-500 font-extrabold" /></div><div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">মাধ্যম</label><select onchange="state.orderForm.paymentMethod=this.value;" class="w-full px-2 py-1.5 rounded-xl border font-bold"><option value="Cash" ${state.orderForm.paymentMethod==='Cash'?'selected':''}>Cash</option><option value="bKash" ${state.orderForm.paymentMethod==='bKash'?'selected':''}>bKash</option><option value="Nagad" ${state.orderForm.paymentMethod==='Nagad'?'selected':''}>Nagad</option><option value="Bank" ${state.orderForm.paymentMethod==='Bank'?'selected':''}>Bank</option></select></div></div>
+                <div class="grid grid-cols-2 gap-2"><div class="p-2 rounded-xl bg-slate-100 border flex items-center justify-between"><span class="text-[10px] font-bold text-slate-600">সর্বমোট বিল</span><span id="pos-net-total-val" class="text-sm font-extrabold">${formatTk(netTotal)}</span></div><div id="pos-due-box" class="p-2 rounded-xl ${due > 0 ? 'bg-rose-50 border-rose-200' : 'bg-emerald-50 border-emerald-200'} border flex items-center justify-between"><span class="text-[10px] font-bold ${due > 0 ? 'text-rose-700' : 'text-emerald-700'}">বাকি (Due)</span><span id="pos-due-val" class="text-sm font-extrabold ${due > 0 ? 'text-rose-700' : 'text-emerald-800'}">${formatTk(due)}</span></div></div>
+                <div class="flex gap-2"><button type="button" onclick="applyFullPaidToNewOrder()" class="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 font-extrabold cursor-pointer">পুরো টাকা জমা</button><button type="button" onclick="confirmAndSaveOrder()" class="flex-1 py-2 rounded-xl royal-gradient text-amber-300 font-extrabold text-sm shadow cursor-pointer">${editingOrderId ? '✓ অর্ডার আপডেট করুন' : '✓ অর্ডার সেভ ও মেমো প্রিন্ট'}</button></div>
+              </div>
             </div>
-            <div class="order-2 lg:col-span-6 bg-white rounded-2xl p-4 border shadow-2xs space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><div class="flex gap-1.5"><button type="button" onclick="activePosTab='TAILOR'; renderApp();" class="px-3.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer ${activePosTab === 'TAILOR' ? 'bg-emerald-800 text-amber-300' : 'bg-slate-100 text-slate-700'}">✂️ টেইলার্স (${toBnNum(state.garments.length)})</button><button type="button" onclick="activePosTab='FABRICS'; renderApp();" class="px-3.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer ${activePosTab === 'FABRICS' ? 'bg-emerald-800 text-amber-300' : 'bg-slate-100 text-slate-700'}">🧵 গজ কাপড় (${toBnNum(fCount)})</button><button type="button" onclick="activePosTab='PRODUCTS'; renderApp();" class="px-3.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer ${activePosTab === 'PRODUCTS' ? 'bg-emerald-800 text-amber-300' : 'bg-slate-100 text-slate-700'}">🧢 প্রোডাক্ট (${toBnNum(pCount)})</button></div><input id="pos-catalog-search" type="text" autocomplete="off" value="${escapeHtmlAttr(posSearchTerm)}" oninput="handlePosSearchInput(this.value)" placeholder="আইটেম খুঁজুন..." class="px-3 py-1.5 rounded-xl border text-xs font-bold outline-none focus:border-emerald-600" /></div><div id="pos-catalog-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[68vh] overflow-y-auto pr-1">${getPosCatalogItemsHtml()}</div></div>
+            <div class="order-2 lg:col-span-6 bg-white rounded-2xl p-3 border shadow-2xs flex flex-col gap-2.5 lg:h-full lg:min-h-0">
+              <div class="shrink-0 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex gap-1.5"><button type="button" onclick="activePosTab='TAILOR'; renderApp();" class="px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer ${activePosTab === 'TAILOR' ? 'bg-emerald-800 text-amber-300' : 'bg-slate-100 text-slate-700'}">✂️ টেইলার্স (${toBnNum(state.garments.length)})</button><button type="button" onclick="activePosTab='FABRICS'; renderApp();" class="px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer ${activePosTab === 'FABRICS' ? 'bg-emerald-800 text-amber-300' : 'bg-slate-100 text-slate-700'}">🧵 গজ কাপড় (${toBnNum(fCount)})</button><button type="button" onclick="activePosTab='PRODUCTS'; renderApp();" class="px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer ${activePosTab === 'PRODUCTS' ? 'bg-emerald-800 text-amber-300' : 'bg-slate-100 text-slate-700'}">🧢 প্রোডাক্ট (${toBnNum(pCount)})</button></div>
+                <input id="pos-catalog-search" type="text" autocomplete="off" value="${escapeHtmlAttr(posSearchTerm)}" oninput="handlePosSearchInput(this.value)" placeholder="আইটেম খুঁজুন..." class="px-3 py-1.5 rounded-xl border text-xs font-bold outline-none focus:border-emerald-600" />
+              </div>
+              <div id="pos-catalog-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 overflow-y-auto pr-1 flex-1 lg:min-h-0 content-start">${getPosCatalogItemsHtml()}</div>
+            </div>
           </div>
         </div>
       `;
