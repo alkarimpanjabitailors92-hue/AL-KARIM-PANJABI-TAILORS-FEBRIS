@@ -58,6 +58,26 @@
     const REMEMBERED_AUTH_KEY = 'ALKARIM_ERP_REMEMBERED_AUTH_V1';
     const DEFAULT_MEMO_NOTICE = '১. অর্ডার ও ডেলিভারির সময় মাপ ও ডিজাইন ভালোভাবে যাচাই করে নেবেন।\n২. অর্ডার কনফার্মের জন্য নির্ধারিত অগ্রিম প্রদান করতে হবে।\n৩. অর্ডার গ্রহণের পর অগ্রিম টাকা ফেরতযোগ্য নয়।\n৪. নির্ধারিত ডেলিভারির তারিখে পোশাক সংগ্রহ করার অনুরোধ রইল।\n৫. কাস্টমাইজড অর্ডারে বিশেষ শর্ত প্রযোজ্য ও অনাকাঙ্ক্ষিত কারণে সময় পরিবর্তন হতে পারে।';
 
+    const DEFAULT_MEMO_SETTINGS = {
+      orderStartSerial: 5656,
+      showLogo: true,
+      showHeaderBanner: true,
+      hidePrintHeader: false,
+      leaveTopGap: false,
+      custShowName: true,
+      custShowPhone: true,
+      custShowAddress: false,
+      custShowDiscount: true,
+      custShowDue: true,
+      karShowName: true,
+      karShowPhone: true,
+      karShowAddress: false,
+      karShowCode: true,
+      karShowFee: true,
+      karPrintWithCustomer: true,
+      thankYouText: '★★ Thank you, please come again ★★'
+    };
+
     const DEFAULT_PERMISSIONS = {
       MANAGER: { newOrder: true, viewOrders: true, cuttingDone: true, sewingDone: false, completeDone: false, delivery: true, customers: true, expenses: true },
       KARIGOR: { newOrder: true, viewOrders: true, cuttingDone: false, sewingDone: true, completeDone: false, delivery: true, customers: false, expenses: false },
@@ -126,7 +146,6 @@
 
     let cloudDb = null, cloudSyncStatus = 'OFFLINE', isApplyingCloudUpdate = false, adminPinUnlocked = false;
     let activePosTab = 'TAILOR', posSearchTerm = '', posHistoryExpandedOrderId = null, cartItems = [], editingOrderId = null;
-    // Step 1: Nonce for preventing Chrome Autofill on customer inputs
     let posFormNonce = Date.now();
     let dashPreset = 'TODAY', dashFromDate = new Date().toISOString().split('T')[0], dashToDate = new Date().toISOString().split('T')[0];
     let cuttingFilter = 'PENDING', cuttingSearch = '', customerSearch = '';
@@ -157,7 +176,7 @@
       { id: 'GRM-16', name: 'মাদ্রাসা ড্রেস এরাবিয়ান', icon: '👘', price: 500, karigorFee: 180, completeFee: 25, fields: PANJABI_FIELDS, designs: SPECIAL_DESIGNS, designRates: {}, customDropdowns: JSON.parse(JSON.stringify(DEFAULT_PANJABI_DROPDOWNS)) },
       { id: 'GRM-17', name: 'মাদ্রাসা ড্রেস পাজামা', icon: '👖', price: 220, karigorFee: 80, completeFee: 20, fields: PAJAMA_FIELDS, designs: [], designRates: {}, customDropdowns: [] },
       { id: 'GRM-18', name: 'মাদ্রাসা ড্রেস একছাটা', icon: '👘', price: 480, karigorFee: 170, completeFee: 25, fields: PANJABI_FIELDS, designs: SPECIAL_DESIGNS, designRates: {}, customDropdowns: JSON.parse(JSON.stringify(DEFAULT_PANJABI_DROPDOWNS)) },
-      { id: 'GRM-19', name: 'মাদ্রাসা ড্রেস লেডিস ফ্রগ', icon: '👗', price: 500, karigorFee: 180, completeFee: 25, fields: PANJABI_FIELDS, designs: [], designRates: {}, customDropdowns: JSON.parse(JSON.stringify(DEFAULT_PANJABI_DROPDOWNS)) },
+      { id: 'GRM-19', name: 'মাদ্রাসা ড্রেস লেডিস ফ্রগ', icon: '👗', price: 500, karigorFee: 180, completeFee: 25, fields: PANJABI_FIELDS, designs: [], designRates: {}, customDropdowns: [] },
       { id: 'GRM-20', name: 'মাদ্রাসা ড্রেস লেডিস ছেলোয়ার', icon: '👖', price: 250, karigorFee: 90, completeFee: 20, fields: PAJAMA_FIELDS, designs: [], designRates: {}, customDropdowns: [] }
     ];
 
@@ -232,6 +251,7 @@
       const fallback = {
         activeTab: 'dashboard', sidebarOpen: false, orderSearch: '', orderStatusFilter: 'ALL', unreadSignals: 0,
         shop: { nameBn: 'আল কারিম পাঞ্জাবি টেইলার্স অ্যান্ড ফেব্রিক্স', address: 'সদর রোড, বাকেরগঞ্জ, বরিশাল', phones: '01787265892', logoImage: '', memoBannerImage: '', masterName: 'হাফেজ মো. আব্দুল কারীম', memoNotice: DEFAULT_MEMO_NOTICE },
+        memoSettings: JSON.parse(JSON.stringify(DEFAULT_MEMO_SETTINGS)),
         auth: { activeRole: remembered?.role || '', activeUserId: remembered?.userId || '', activeUserName: remembered?.userName || '', masterAdmins: [], managerAdmins: [], karigorAdmins: [], finishingAdmins: [] },
         rolePermissions: JSON.parse(JSON.stringify(DEFAULT_PERMISSIONS)),
         whatsappApi: { enabled: false, apiUrl: '', instanceId: '', token: '' },
@@ -264,11 +284,11 @@
         const merged = {
           ...fallback, ...saved,
           shop: { ...fallback.shop, ...(saved.shop || {}) },
+          memoSettings: { ...DEFAULT_MEMO_SETTINGS, ...(saved.memoSettings || {}) },
           auth: { ...fallback.auth, ...(saved.auth || {}) },
           rolePermissions: { MANAGER: { ...DEFAULT_PERMISSIONS.MANAGER, ...(sp.MANAGER || {}) }, KARIGOR: { ...DEFAULT_PERMISSIONS.KARIGOR, ...(sp.KARIGOR || {}) }, FINISHING: { ...DEFAULT_PERMISSIONS.FINISHING, ...(sp.FINISHING || {}) } },
           whatsappApi: { ...fallback.whatsappApi, ...(saved.whatsappApi || {}) },
           smsApi: { ...fallback.smsApi, ...(saved.smsApi || {}) },
-          // Always initialize with a clean orderForm on fresh load
           orderForm: { ...fallback.orderForm },
           garments: Array.isArray(saved.garments) && saved.garments.length ? saved.garments : fallback.garments,
           inventory: Array.isArray(saved.inventory) && saved.inventory.length ? saved.inventory : fallback.inventory,
@@ -313,6 +333,7 @@
         if (changedOrderId) { const targetOrd = (state.orders || []).find((o) => o.id === changedOrderId); if (targetOrd) syncSingleOrderToCloud(targetOrd); }
         const cloudPayload = {
           shop: state.shop,
+          memoSettings: state.memoSettings || DEFAULT_MEMO_SETTINGS,
           auth: { masterAdmins: state.auth.masterAdmins || [], managerAdmins: state.auth.managerAdmins || [], karigorAdmins: state.auth.karigorAdmins || [], finishingAdmins: state.auth.finishingAdmins || [] },
           rolePermissions: state.rolePermissions || DEFAULT_PERMISSIONS,
           whatsappApi: state.whatsappApi, smsApi: state.smsApi, garments: state.garments, inventory: state.inventory,
@@ -338,6 +359,7 @@
             if (remote) {
               isApplyingCloudUpdate = true;
               if (remote.shop) state.shop = { ...state.shop, ...remote.shop };
+              if (remote.memoSettings) state.memoSettings = { ...DEFAULT_MEMO_SETTINGS, ...remote.memoSettings };
               if (remote.auth) {
                 if (Array.isArray(remote.auth.masterAdmins)) state.auth.masterAdmins = remote.auth.masterAdmins;
                 if (Array.isArray(remote.auth.managerAdmins)) state.auth.managerAdmins = remote.auth.managerAdmins;
@@ -422,7 +444,6 @@
     function escapeHtmlAttr(str) { return String(str ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
     function normalizeSearchText(val) { return toEnNum(String(val ?? '')).trim().toLowerCase(); }
 
-    // Step 2: Reconcile every customer's due strictly from actual orders
     function reconcileCustomerDues() {
       if (!Array.isArray(state.customers)) state.customers = [];
       const dueMap = {};
@@ -567,7 +588,6 @@
     // ==========================================
     function navigateToTab(tabId) { state.activeTab = tabId; state.sidebarOpen = false; renderApp(); }
 
-    // Step 1: Hard reset helper for New Order form & state
     function resetOrderFormState() {
       editingOrderId = null;
       cartItems = [];
@@ -589,7 +609,6 @@
       if (!hasPerm('newOrder')) { showToast('⛔ আপনার নতুন অর্ডার নেওয়ার অনুমতি নেই!', 'warn'); return; }
       resetOrderFormState();
       navigateToTab('new-order');
-      // Extra DOM cleanup against aggressive browser autofill
       setTimeout(() => {
         const p = document.getElementById('pos-cust-phone');
         const n = document.getElementById('pos-cust-name');
@@ -700,7 +719,7 @@
           <aside class="fixed lg:static inset-y-0 left-0 z-40 w-64 royal-gradient text-white flex flex-col transition-transform duration-200 ${state.sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}">
             <div class="p-4 border-b border-emerald-800 flex items-center gap-3"><div class="w-11 h-11 shrink-0">${getRoyalBrandLogoSvg('sb')}</div><div class="min-w-0"><div class="font-extrabold text-sm text-amber-300 truncate">${state.shop.nameBn}</div><div class="text-[11px] text-emerald-100 truncate">${state.shop.address}</div><div class="text-[10px] text-amber-200 font-bold truncate">মোবাইলঃ ${state.shop.phones}</div></div></div>
             <nav class="flex-1 p-3 space-y-1 overflow-y-auto text-xs">${navItems.map((it) => `<button type="button" onclick="navigateToTab('${it.id}')" class="w-full px-3.5 py-2.5 rounded-xl flex items-center gap-2.5 font-extrabold transition cursor-pointer ${state.activeTab === it.id ? 'bg-amber-400 text-slate-950 shadow' : 'text-emerald-100 hover:bg-white/10'}"><span class="text-base">${it.icon}</span><span>${it.label}</span></button>`).join('')}</nav>
-            <div class="p-3 border-t border-emerald-800 space-y-2 text-[11px] text-emerald-200"><div class="flex items-center justify-between"><span class="truncate font-bold">${state.auth.activeUserName || 'ইউজার'}</span><button type="button" onclick="logoutCurrentUser()" class="px-2 py-1 rounded bg-rose-600/80 hover:bg-rose-600 text-white font-bold cursor-pointer">লগআউট</button></div><div class="flex items-center justify-between"><span>${cloudSyncStatus === 'LIVE' ? '☁️ লাইভ সিঙ্ক চালু' : '📴 অফলাইন মোড'}</span><span class="font-bold text-amber-300">v6.5</span></div></div>
+            <div class="p-3 border-t border-emerald-800 space-y-2 text-[11px] text-emerald-200"><div class="flex items-center justify-between"><span class="truncate font-bold">${state.auth.activeUserName || 'ইউজার'}</span><button type="button" onclick="logoutCurrentUser()" class="px-2 py-1 rounded bg-rose-600/80 hover:bg-rose-600 text-white font-bold cursor-pointer">লগআউট</button></div><div class="flex items-center justify-between"><span>${cloudSyncStatus === 'LIVE' ? '☁️ লাইভ সিঙ্ক চালু' : '📴 অফলাইন মোড'}</span><span class="font-bold text-amber-300">v6.6</span></div></div>
           </aside>
           <div class="flex-1 flex flex-col min-w-0">
             <header class="sticky top-0 z-20 bg-white border-b border-slate-200 px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2 shadow-2xs">
@@ -985,7 +1004,7 @@
           <div class="grid grid-cols-3 gap-2.5">
             <div><label class="block font-bold mb-1">পরিমাণ (Qty)</label><input id="grm-qty" type="number" min="1" value="${existing ? existing.qty : 1}" required class="w-full px-3 py-2 rounded-xl border border-emerald-400 font-extrabold text-sm" /></div>
             <div><label class="block font-bold mb-1">দাম / সেলাই মজুরি (৳)</label><input id="grm-price" type="number" min="0" data-base="${basePrice}" value="${existing ? existing.price : basePrice}" required class="w-full px-3 py-2 rounded-xl border font-extrabold text-sm bg-emerald-50/40" /></div>
-            <div><label class="block font-bold mb-1">প্রায়োরিটি</label><select id="grm-priority" class="w-full px-2.5 py-2 rounded-xl border font-extrabold text-sm"><option value="Normal" ${prevPriority === 'Normal' ? 'selected' : ''}>Normal</option><option value="Urgent" ${prevPriority === 'Urgent' ? 'selected' : ''}>🔥 Urgent</option><option value="VIP" ${prevPriority === 'VIP' ? 'selected' : ''}>👑 VIP</option></select></div>
+            <div><label class="block font-bold mb-1">প্রায়োরিটি</label><select id="grm-priority" class="w-full px-2.5 py-2 rounded-xl border font-extrabold text-sm"><option value="Normal" ${prevPriority === 'Normal' ? 'selected' : ''}>Normal</option><option value="Urgent" ${prevPriority === 'Urgent' ? 'selected' : ''}>🔥 Urgent</option><option value="VIP" ${prevPriority === 'VIP' ? 'selected' : ''}>?? VIP</option></select></div>
           </div>
           <input id="grm-kfee" type="hidden" data-base="${baseKarFee}" value="${existing ? existing.karigorFee : baseKarFee}" />
           <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
@@ -1061,8 +1080,12 @@
       closeModal(); showToast(`${grm.name} কার্টে যুক্ত হয়েছে!`, 'success'); renderApp();
     }
     function getNextUniqueOrderId() {
-      let maxNum = 5655;
-      [...(state.orders || []), ...(state.deletedOrders || [])].forEach((o) => { const n = parseInt(toEnNum(String(o.id || '').replace(/\D/g, '')), 10); if (!isNaN(n) && n > maxNum) maxNum = n; });
+      const startSerial = Number(state.memoSettings?.orderStartSerial || 5656);
+      let maxNum = Math.max(0, startSerial - 1);
+      [...(state.orders || []), ...(state.deletedOrders || [])].forEach((o) => {
+        const n = parseInt(toEnNum(String(o.id || '').replace(/\D/g, '')), 10);
+        if (!isNaN(n) && n > maxNum) maxNum = n;
+      });
       return { newId: 'ORD-' + (maxNum + 1), serial: maxNum + 1 };
     }
     function confirmAndSaveOrder() {
@@ -1085,7 +1108,6 @@
           else state.customers.unshift({ id: 'CUST-' + Date.now(), name, phone, address: state.orderForm.customerAddress || '', due: Number(bd.due || 0) });
           state.orders[idx] = { ...oldOrd, orderDate: state.orderForm.orderDate, deliveryDate: deliv, customerPhone: phone, customerName: name, customerAddress: state.orderForm.customerAddress || '', items: JSON.parse(JSON.stringify(cartItems)), discount: Number(state.orderForm.discount || 0), paidAmount: Number(state.orderForm.paidAmount || 0), paymentMethod: state.orderForm.paymentMethod || 'Cash' };
           const savedId = editingOrderId;
-          // Step 1: Hard reset form immediately after saving update
           resetOrderFormState();
           persistState(savedId); showToast('অর্ডার সফলভাবে আপডেট হয়েছে!', 'success'); navigateToTab(hasPerm('viewOrders') ? 'orders' : 'cutting'); printOrderMemo(savedId); return;
         }
@@ -1097,7 +1119,6 @@
       else state.customers.unshift({ id: 'CUST-' + Date.now(), name, phone, address: state.orderForm.customerAddress || '', due: Number(bd.due || 0) });
       const newOrd = { id: newId, orderDate: state.orderForm.orderDate, createdAt: new Date().toISOString(), deliveryDate: deliv, customerPhone: phone, customerName: name, customerAddress: state.orderForm.customerAddress || '', items: JSON.parse(JSON.stringify(cartItems)), discount: Number(state.orderForm.discount || 0), paidAmount: Number(state.orderForm.paidAmount || 0), paymentMethod: state.orderForm.paymentMethod || 'Cash', status: 'Cutting' };
       state.orders.unshift(newOrd);
-      // Step 1: Hard reset form immediately after creating new order
       resetOrderFormState();
       persistState(newId);
       if (state.smsApi?.enabled) dispatchOrderSms(newOrd, 'ORDER', true);
@@ -1105,7 +1126,7 @@
     }
 
     // ==========================================
-    // 6. A4 MEMO PRINT & PDF
+    // 6. A4 MEMO PRINT & PDF (RESPECTS MEMO SETTINGS)
     // ==========================================
     function triggerDirectPrintFromPreview() { const a = document.getElementById('print-area'); if (a) a.classList.remove('hidden'); try { window.print(); } catch (e) { showToast('PDF ডাউনলোড বাটনে চাপুন।', 'warn'); } }
     function downloadMemoAsPdf(serialNum) {
@@ -1118,6 +1139,7 @@
     function printOrderMemo(orderId, karigorOnly = false) {
       const ord = state.orders.find((o) => o.id === orderId); if (!ord) return;
       const printArea = document.getElementById('print-area'); if (!printArea) return;
+      const ms = { ...DEFAULT_MEMO_SETTINGS, ...(state.memoSettings || {}) };
       const bd = calculateFinancials([ord]).orderBreakdown[0], subTotal = bd.subTailor + bd.subRetail;
       const rawSerial = toEnNum(String(ord.id || '').replace('ORD-', '')), serialNum = Number(rawSerial) ? Number(rawSerial).toLocaleString('en-US') : rawSerial;
       const cust = state.customers.find((c) => c.phone === ord.customerPhone), prevDue = Math.max(0, Number(cust?.due || 0) - Number(bd.due || 0));
@@ -1129,23 +1151,33 @@
       const renderTagCardHtml = (item) => {
         const qty = Math.max(1, Number(item.qty || 1));
         const cleanTagNote = [...new Set(String(item.tagNote || '').split(',').map((p) => p.trim()).filter(Boolean))].join(', ');
-        const smallTags = Array.from({ length: qty }).map((_, qi) => { tagCounter += 1; return `<div style="box-sizing:border-box;border:1px solid #94a3b8;background:#f1f5f9;border-radius:3px;padding:3px 6px;font-size:9.5px;line-height:1.25;"><div style="font-weight:800;">${ord.customerName}</div><div style="display:flex;justify-content:space-between;font-weight:800;"><span>Serial: ${serialNum}</span><span>Code: ${tagCounter.toLocaleString('en-US')}${qty>1?` (${qi+1}/${qty})`:''}</span></div><div style="font-weight:800;">${toEnNum(ord.customerPhone)}</div>${cleanTagNote ? `<div style="margin-top:2px;padding:1px 4px;background:#fef3c7;border:1px solid #f59e0b;border-radius:2px;font-weight:800;color:#78350f;font-size:8.5px;">🏷️ ${cleanTagNote}</div>` : ''}</div>`; }).join('');
+        const smallTags = Array.from({ length: qty }).map((_, qi) => {
+          tagCounter += 1;
+          return `<div style="box-sizing:border-box;border:1px solid #94a3b8;background:#f1f5f9;border-radius:3px;padding:3px 6px;font-size:9.5px;line-height:1.25;">${ms.karShowName ? `<div style="font-weight:800;">${ord.customerName}</div>` : ''}<div style="display:flex;justify-content:space-between;font-weight:800;"><span>Serial: ${serialNum}</span>${ms.karShowCode ? `<span>Code: ${tagCounter.toLocaleString('en-US')}${qty>1?` (${qi+1}/${qty})`:''}</span>` : ''}</div>${ms.karShowPhone ? `<div style="font-weight:800;">${toEnNum(ord.customerPhone)}</div>` : ''}${ms.karShowAddress && ord.customerAddress ? `<div style="font-weight:700;font-size:8.5px;">${ord.customerAddress}</div>` : ''}${cleanTagNote ? `<div style="margin-top:2px;padding:1px 4px;background:#fef3c7;border:1px solid #f59e0b;border-radius:2px;font-weight:800;color:#78350f;font-size:8.5px;">🏷️ ${cleanTagNote}</div>` : ''}</div>`;
+        }).join('');
         const me = Object.entries(item.measurements || {}).filter(([, v]) => v);
         const totalKFee = Number(item.karigorFee || 0);
         const baseKFee = Number(item.baseKarigorFee || totalKFee);
         const extraKFee = Math.max(0, Number(item.designKarigorExtra || 0));
         const kFeeLabel = extraKFee > 0 ? `${formatTkEn(baseKFee)} + ${formatTkEn(extraKFee)} = ${formatTkEn(totalKFee)}` : formatTkEn(totalKFee);
         const cleanDesignNotes = String(item.designNotes || '').replace(/\(\s*\+?৳\s*[0-9০-৯,]+\s*\)/g, '').replace(/\s+,/g, ',').replace(/\s{2,}/g, ' ').trim();
-        return `<div class="print-keep-together" style="border:1px solid #94a3b8;border-radius:5px;padding:5px 6px;background:#fff;break-inside:avoid;"><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:4px;margin-bottom:4px;">${smallTags}</div><div style="display:flex;justify-content:space-between;border:1px solid #94a3b8;padding:2px 5px;font-size:9.5px;font-weight:800;background:#f8fafc;margin-bottom:3px;"><span>${item.name}</span><span>Serial: ${serialNum}</span><span>Delivery: ${toEnNum(formatDateNice(ord.deliveryDate))}</span><span>Qty: ${toEnNum(qty)}</span></div>${cleanDesignNotes ? `<div style="border:1px solid #94a3b8;padding:2px 5px;font-size:9px;font-weight:700;margin-bottom:3px;">${item.name} ডিজাইন: ${cleanDesignNotes}</div>` : ''}<div style="font-size:10px;font-weight:800;margin-bottom:3px;">Karigor Fee: ${kFeeLabel}</div><div style="display:flex;flex-wrap:wrap;align-items:center;gap:3px;font-size:9.5px;">${me.map(([k, v], mi) => `<div style="display:inline-flex;align-items:center;gap:3px;"><div style="text-align:center;padding:0 2px;"><div style="font-size:8.5px;font-weight:700;color:#334155;">${k}</div><div style="font-weight:800;font-size:10px;">${toEnNum(v)}</div></div>${mi < me.length - 1 ? `<span style="color:#475569;font-size:14px;transform:rotate(18deg);display:inline-block;">/</span>` : ''}</div>`).join('')}</div></div>`;
+        return `<div class="print-keep-together" style="border:1px solid #94a3b8;border-radius:5px;padding:5px 6px;background:#fff;break-inside:avoid;"><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:4px;margin-bottom:4px;">${smallTags}</div><div style="display:flex;justify-content:space-between;border:1px solid #94a3b8;padding:2px 5px;font-size:9.5px;font-weight:800;background:#f8fafc;margin-bottom:3px;"><span>${item.name}</span><span>Serial: ${serialNum}</span><span>Delivery: ${toEnNum(formatDateNice(ord.deliveryDate))}</span><span>Qty: ${toEnNum(qty)}</span></div>${cleanDesignNotes ? `<div style="border:1px solid #94a3b8;padding:2px 5px;font-size:9px;font-weight:700;margin-bottom:3px;">${item.name} ডিজাইন: ${cleanDesignNotes}</div>` : ''}${ms.karShowFee ? `<div style="font-size:10px;font-weight:800;margin-bottom:3px;">Karigor Fee: ${kFeeLabel}</div>` : ''}<div style="display:flex;flex-wrap:wrap;align-items:center;gap:3px;font-size:9.5px;">${me.map(([k, v], mi) => `<div style="display:inline-flex;align-items:center;gap:3px;"><div style="text-align:center;padding:0 2px;"><div style="font-size:8.5px;font-weight:700;color:#334155;">${k}</div><div style="font-weight:800;font-size:10px;">${toEnNum(v)}</div></div>${mi < me.length - 1 ? `<span style="color:#475569;font-size:14px;transform:rotate(18deg);display:inline-block;">/</span>` : ''}</div>`).join('')}</div></div>`;
       };
       let sheetHtml = '', totalPagesCount = 1;
       if (karigorOnly) {
         const pages = []; for (let i = 0; i < tailorItems.length; i += 8) pages.push(tailorItems.slice(i, i + 8)); totalPagesCount = Math.max(1, pages.length);
-        sheetHtml = pages.map((pi, px) => `<div class="${px>0?'print-page-break ':''}memo-print-sheet" style="width:100%;max-width:202mm;min-width:720px;margin:0 auto;padding:4mm;background:#fff;color:#000;box-sizing:border-box;"><div style="font-size:10px;font-weight:800;margin-bottom:6px;padding-bottom:4px;border-bottom:1.5px dashed #475569;display:flex;justify-content:space-between;"><span>✂️ কারিগর কপি — Serial: ${serialNum} (${ord.customerName} • ${toEnNum(ord.customerPhone)})</span><span>ডেলিভারি: ${toEnNum(formatDateNice(ord.deliveryDate))}</span></div><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;">${pi.map((item) => renderTagCardHtml(item)).join('')}</div></div>`).join('');
+        sheetHtml = pages.map((pi, px) => `<div class="${px>0?'print-page-break ':''}memo-print-sheet" style="width:100%;max-width:202mm;min-width:720px;margin:0 auto;padding:4mm;background:#fff;color:#000;box-sizing:border-box;"><div style="font-size:10px;font-weight:800;margin-bottom:6px;padding-bottom:4px;border-bottom:1.5px dashed #475569;display:flex;justify-content:space-between;"><span>✂️ কারিগর কপি — Serial: ${serialNum} (${ms.karShowName ? ord.customerName : ''}${ms.karShowPhone ? ' • ' + toEnNum(ord.customerPhone) : ''})</span><span>ডেলিভারি: ${toEnNum(formatDateNice(ord.deliveryDate))}</span></div><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;">${pi.map((item) => renderTagCardHtml(item)).join('')}</div></div>`).join('');
       } else {
-        const fp = tailorItems.slice(0, 6), ep = []; for (let i = 6; i < tailorItems.length; i += 8) ep.push(tailorItems.slice(i, i + 8)); totalPagesCount = ep.length + 1;
-        const hdr = state.shop?.memoBannerImage ? `<div style="margin-bottom:4px;width:100%;text-align:center;"><img src="${state.shop.memoBannerImage}" style="width:100%;height:auto;max-height:28mm;object-fit:contain;display:block;margin:0 auto;" /></div>` : `<div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid #064e3b;padding-bottom:4px;margin-bottom:4px;"><div style="width:48px;height:48px;flex-shrink:0;">${getRoyalBrandLogoSvg('prt-logo')}</div><div style="text-align:center;flex:1;padding:0 8px;"><div style="font-size:18px;font-weight:800;color:#064e3b;">${state.shop.nameBn}</div><div style="font-size:10px;font-weight:700;">${state.shop.address}</div><div style="display:inline-block;margin-top:2px;background:#0f172a;color:#fff;padding:1.5px 12px;border-radius:999px;font-size:10px;font-weight:800;">মোবাইলঃ ${toEnNum(state.shop.phones)}</div></div></div>`;
-        sheetHtml = `<div class="memo-print-sheet" style="width:100%;max-width:202mm;min-width:720px;margin:0 auto;padding:4mm;background:#fff;color:#000;box-sizing:border-box;"><div class="customer-copy-box" style="border:2px solid #000;border-radius:6px;padding:6px 8px;background:#fff;box-sizing:border-box;">${hdr}<table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:9.5px;"><tr><td style="width:36%;vertical-align:top;padding-right:6px;"><table style="width:100%;border-collapse:collapse;"><tr><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:700;">Serial:</td><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:800;">${serialNum}</td></tr><tr><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:700;">Order Date:</td><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:700;">${toEnNum(formatDateNice(ord.orderDate))}</td></tr><tr><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:700;">Delivery Date:</td><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:800;">${toEnNum(formatDateNice(ord.deliveryDate))}</td></tr><tr><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:700;">Name:</td><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:800;">${ord.customerName}</td></tr><tr><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:700;">Mobile No:</td><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:800;">${toEnNum(ord.customerPhone)}</td></tr></table><div style="margin-top:5px;font-size:8px;line-height:1.35;font-weight:700;">${noticeLines.map((l) => `<div>${l}</div>`).join('')}</div></td><td style="width:44%;vertical-align:top;padding-right:6px;"><table style="width:100%;border-collapse:collapse;"><thead><tr style="background:#f1f5f9;"><th style="border:1px solid #94a3b8;padding:2.5px 5px;text-align:left;">Description</th><th style="border:1px solid #94a3b8;padding:2.5px 3px;text-align:center;width:32px;">Qty</th><th style="border:1px solid #94a3b8;padding:2.5px 5px;text-align:right;width:50px;">Rate</th><th style="border:1px solid #94a3b8;padding:2.5px 5px;text-align:right;width:56px;">Total</th></tr></thead><tbody>${(ord.items || []).map((it) => `<tr><td style="border:1px solid #94a3b8;padding:2.5px 5px;font-weight:700;">${it.name}</td><td style="border:1px solid #94a3b8;padding:2.5px 3px;text-align:center;font-weight:700;">x${toEnNum(it.qty)}</td><td style="border:1px solid #94a3b8;padding:2.5px 5px;text-align:right;font-weight:700;">${formatTkEn(it.price)}</td><td style="border:1px solid #94a3b8;padding:2.5px 5px;text-align:right;font-weight:800;">${formatTkEn(Number(it.price||0)*Number(it.qty||1))}</td></tr>`).join('')}</tbody></table></td><td style="width:20%;vertical-align:top;"><table style="width:100%;border-collapse:collapse;"><tr><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:700;">Total</td><td style="border:1px solid #94a3b8;padding:2px 5px;text-align:right;font-weight:800;">${formatTkEn(subTotal)}</td></tr>${Number(ord.discount||0)>0?`<tr><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:700;">Discount</td><td style="border:1px solid #94a3b8;padding:2px 5px;text-align:right;font-weight:700;">${formatTkEn(ord.discount)}</td></tr>`:''}<tr><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:700;">Previous Due</td><td style="border:1px solid #94a3b8;padding:2px 5px;text-align:right;font-weight:700;">${formatTkEn(prevDue)}</td></tr><tr><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:700;">Payable Total</td><td style="border:1px solid #94a3b8;padding:2px 5px;text-align:right;font-weight:800;">${formatTkEn(payableTotal)}</td></tr><tr><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:700;">Paid</td><td style="border:1px solid #94a3b8;padding:2px 5px;text-align:right;font-weight:800;">${formatTkEn(ord.paidAmount)}</td></tr><tr><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:700;">Total Due</td><td style="border:1px solid #94a3b8;padding:2px 5px;text-align:right;font-weight:800;">${formatTkEn(totalDue)}</td></tr><tr><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:700;">Due</td><td style="border:1px solid #94a3b8;padding:2px 5px;text-align:right;font-weight:800;">${formatTkEn(bd.due)}</td></tr></table><div style="margin-top:28px;text-align:center;"><div style="border-top:1px dashed #64748b;padding-top:3px;font-size:8px;font-weight:700;">Authority Signature</div></div></td></tr></table><div style="margin-top:8px;background:#000;color:#fff;text-align:center;padding:3px 6px;font-size:9px;font-weight:800;">★★ Thank you, please come again ★★</div></div><div style="margin:8px 0;border-top:1.5px dashed #475569;"></div><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;">${fp.map((item) => renderTagCardHtml(item)).join('')}</div></div>${ep.map((pi, px) => `<div class="print-page-break memo-print-sheet" style="width:100%;max-width:200mm;margin:0 auto;padding:3mm;background:#fff;color:#000;box-sizing:border-box;"><div style="font-size:9.5px;font-weight:700;color:#64748b;margin-bottom:5px;display:flex;justify-content:space-between;"><span>Serial: ${serialNum} — ${ord.customerName}</span><span>পৃষ্ঠা ${toBnNum(px+2)} / ${toBnNum(ep.length+1)}</span></div><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;">${pi.map((item) => renderTagCardHtml(item)).join('')}</div></div>`).join('')}`;
+        const includeKar = Boolean(ms.karPrintWithCustomer) && tailorItems.length > 0;
+        const fp = includeKar ? tailorItems.slice(0, 6) : [];
+        const ep = []; if (includeKar) { for (let i = 6; i < tailorItems.length; i += 8) ep.push(tailorItems.slice(i, i + 8)); }
+        totalPagesCount = ep.length + 1;
+        const hdr = ms.hidePrintHeader
+          ? (ms.leaveTopGap ? `<div style="height:26mm;"></div>` : '')
+          : (ms.showHeaderBanner && state.shop?.memoBannerImage
+            ? `<div style="margin-bottom:4px;width:100%;text-align:center;"><img src="${state.shop.memoBannerImage}" style="width:100%;height:auto;max-height:28mm;object-fit:contain;display:block;margin:0 auto;" /></div>`
+            : `<div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid #064e3b;padding-bottom:4px;margin-bottom:4px;">${ms.showLogo ? `<div style="width:48px;height:48px;flex-shrink:0;">${getRoyalBrandLogoSvg('prt-logo')}</div>` : ''}<div style="text-align:center;flex:1;padding:0 8px;"><div style="font-size:18px;font-weight:800;color:#064e3b;">${state.shop.nameBn}</div><div style="font-size:10px;font-weight:700;">${state.shop.address}</div><div style="display:inline-block;margin-top:2px;background:#0f172a;color:#fff;padding:1.5px 12px;border-radius:999px;font-size:10px;font-weight:800;">মোবাইলঃ ${toEnNum(state.shop.phones)}</div></div></div>`);
+        sheetHtml = `<div class="memo-print-sheet" style="width:100%;max-width:202mm;min-width:720px;margin:0 auto;padding:4mm;background:#fff;color:#000;box-sizing:border-box;"><div class="customer-copy-box" style="border:2px solid #000;border-radius:6px;padding:6px 8px;background:#fff;box-sizing:border-box;">${hdr}<table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:9.5px;"><tr><td style="width:36%;vertical-align:top;padding-right:6px;"><table style="width:100%;border-collapse:collapse;"><tr><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:700;">Serial:</td><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:800;">${serialNum}</td></tr><tr><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:700;">Order Date:</td><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:700;">${toEnNum(formatDateNice(ord.orderDate))}</td></tr><tr><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:700;">Delivery Date:</td><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:800;">${toEnNum(formatDateNice(ord.deliveryDate))}</td></tr>${ms.custShowName ? `<tr><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:700;">Name:</td><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:800;">${ord.customerName}</td></tr>` : ''}${ms.custShowPhone ? `<tr><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:700;">Mobile No:</td><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:800;">${toEnNum(ord.customerPhone)}</td></tr>` : ''}${ms.custShowAddress && ord.customerAddress ? `<tr><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:700;">Address:</td><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:700;">${ord.customerAddress}</td></tr>` : ''}</table><div style="margin-top:5px;font-size:8px;line-height:1.35;font-weight:700;">${noticeLines.map((l) => `<div>${l}</div>`).join('')}</div></td><td style="width:44%;vertical-align:top;padding-right:6px;"><table style="width:100%;border-collapse:collapse;"><thead><tr style="background:#f1f5f9;"><th style="border:1px solid #94a3b8;padding:2.5px 5px;text-align:left;">Description</th><th style="border:1px solid #94a3b8;padding:2.5px 3px;text-align:center;width:32px;">Qty</th><th style="border:1px solid #94a3b8;padding:2.5px 5px;text-align:right;width:50px;">Rate</th><th style="border:1px solid #94a3b8;padding:2.5px 5px;text-align:right;width:56px;">Total</th></tr></thead><tbody>${(ord.items || []).map((it) => `<tr><td style="border:1px solid #94a3b8;padding:2.5px 5px;font-weight:700;">${it.name}</td><td style="border:1px solid #94a3b8;padding:2.5px 3px;text-align:center;font-weight:700;">x${toEnNum(it.qty)}</td><td style="border:1px solid #94a3b8;padding:2.5px 5px;text-align:right;font-weight:700;">${formatTkEn(it.price)}</td><td style="border:1px solid #94a3b8;padding:2.5px 5px;text-align:right;font-weight:800;">${formatTkEn(Number(it.price||0)*Number(it.qty||1))}</td></tr>`).join('')}</tbody></table></td><td style="width:20%;vertical-align:top;"><table style="width:100%;border-collapse:collapse;"><tr><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:700;">Total</td><td style="border:1px solid #94a3b8;padding:2px 5px;text-align:right;font-weight:800;">${formatTkEn(subTotal)}</td></tr>${ms.custShowDiscount && Number(ord.discount||0)>0?`<tr><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:700;">Discount</td><td style="border:1px solid #94a3b8;padding:2px 5px;text-align:right;font-weight:700;">${formatTkEn(ord.discount)}</td></tr>`:''}${ms.custShowDue ? `<tr><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:700;">Previous Due</td><td style="border:1px solid #94a3b8;padding:2px 5px;text-align:right;font-weight:700;">${formatTkEn(prevDue)}</td></tr><tr><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:700;">Payable Total</td><td style="border:1px solid #94a3b8;padding:2px 5px;text-align:right;font-weight:800;">${formatTkEn(payableTotal)}</td></tr>` : ''}<tr><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:700;">Paid</td><td style="border:1px solid #94a3b8;padding:2px 5px;text-align:right;font-weight:800;">${formatTkEn(ord.paidAmount)}</td></tr>${ms.custShowDue ? `<tr><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:700;">Total Due</td><td style="border:1px solid #94a3b8;padding:2px 5px;text-align:right;font-weight:800;">${formatTkEn(totalDue)}</td></tr><tr><td style="border:1px solid #94a3b8;padding:2px 5px;font-weight:700;">Due</td><td style="border:1px solid #94a3b8;padding:2px 5px;text-align:right;font-weight:800;">${formatTkEn(bd.due)}</td></tr>` : ''}</table><div style="margin-top:28px;text-align:center;"><div style="border-top:1px dashed #64748b;padding-top:3px;font-size:8px;font-weight:700;">Authority Signature</div></div></td></tr></table><div style="margin-top:8px;background:#000;color:#fff;text-align:center;padding:3px 6px;font-size:9px;font-weight:800;">${ms.thankYouText || '★★ Thank you, please come again ★★'}</div></div>${includeKar ? `<div style="margin:8px 0;border-top:1.5px dashed #475569;"></div><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;">${fp.map((item) => renderTagCardHtml(item)).join('')}</div>` : ''}</div>${ep.map((pi, px) => `<div class="print-page-break memo-print-sheet" style="width:100%;max-width:200mm;margin:0 auto;padding:3mm;background:#fff;color:#000;box-sizing:border-box;"><div style="font-size:9.5px;font-weight:700;color:#64748b;margin-bottom:5px;display:flex;justify-content:space-between;"><span>Serial: ${serialNum} — ${ord.customerName}</span><span>পৃষ্ঠা ${toBnNum(px+2)} / ${toBnNum(ep.length+1)}</span></div><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;">${pi.map((item) => renderTagCardHtml(item)).join('')}</div></div>`).join('')}`;
       }
       printArea.innerHTML = sheetHtml;
       openModal(`<div class="px-4 py-3 border-b royal-gradient text-white flex flex-wrap items-center justify-between gap-2"><div><h3 class="text-sm font-extrabold text-amber-300">${karigorOnly ? '✂️ শুধু কারিগর কপি প্রিন্ট প্রিভিউ' : '🖨️ মেমো ও ট্যাগ প্রিন্ট প্রিভিউ'} — #${serialNum} (${toBnNum(totalPagesCount)} পৃষ্ঠা)</h3><p class="text-[11px] text-emerald-200">${ord.customerName} (${ord.customerPhone})</p></div><div class="flex items-center gap-2"><button type="button" onclick="downloadMemoAsPdf('${karigorOnly?'Karigor_'+serialNum:serialNum}')" class="px-3.5 py-1.5 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold cursor-pointer">⬇️ PDF ডাউনলোড</button><button type="button" onclick="triggerDirectPrintFromPreview()" class="px-3.5 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-extrabold cursor-pointer">🖨️ প্রিন্ট</button><button type="button" onclick="closePrintPreviewModal()" class="px-3 py-1.5 rounded-xl bg-white/15 text-white text-xs font-bold cursor-pointer">✕ বন্ধ</button></div></div><div class="p-3 sm:p-5 bg-slate-200 overflow-auto max-h-[78vh]"><div id="memo-preview-sheet-wrap" class="overflow-x-auto bg-white">${sheetHtml}</div></div>`, 'max-w-4xl');
@@ -2230,7 +2262,7 @@
     }
 
     // ==========================================
-    // 10C. SETTINGS (4 CLEAN TABS)
+    // 10C. SETTINGS (WITH FULL MEMO SETTINGS & MANUAL ORDER START SERIAL)
     // ==========================================
     function openAddSmartAdminModal(defaultRole = 'MANAGER') { if (!requireMasterGuard('নতুন অ্যাডমিন যোগ')) return; openModal(`<div class="px-5 py-4 border-b royal-gradient text-white flex justify-between items-center"><h3 class="text-sm font-extrabold text-amber-300">+ নতুন অ্যাডমিন অ্যাকাউন্ট</h3><button type="button" onclick="closeModal()" class="text-white cursor-pointer">✕</button></div><form onsubmit="submitAddSmartAdmin(event)" class="p-5 space-y-3 text-xs"><select id="adm-new-role" class="w-full px-3 py-2 rounded-xl border font-bold"><option value="MASTER" ${defaultRole==='MASTER'?'selected':''}>মাস্টার অ্যাডমিন</option><option value="MANAGER" ${defaultRole==='MANAGER'?'selected':''}>ম্যানেজার অ্যাডমিন</option><option value="KARIGOR" ${defaultRole==='KARIGOR'?'selected':''}>কারিগর অ্যাডমিন</option><option value="FINISHING" ${defaultRole==='FINISHING'?'selected':''}>ফিনিশিং ম্যান অ্যাডমিন</option></select><input id="adm-new-name" type="text" required placeholder="নাম *" class="w-full px-3 py-2 rounded-xl border font-bold" /><input id="adm-new-phone" type="tel" required placeholder="মোবাইল নম্বর *" class="w-full px-3 py-2 rounded-xl border font-bold" /><input id="adm-new-pin" type="text" required placeholder="পাসওয়ার্ড / পিন *" class="w-full px-3 py-2 rounded-xl border border-amber-400 font-extrabold" /><div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border font-bold cursor-pointer">বাতিল</button><button type="submit" class="px-5 py-2 rounded-xl bg-emerald-700 text-white font-extrabold cursor-pointer">✓ সেভ</button></div></form>`, 'max-w-md'); }
     function submitAddSmartAdmin(e) { e.preventDefault(); if (!requireMasterGuard('নতুন অ্যাডমিন')) return; const r = document.getElementById('adm-new-role').value, obj = { id: 'ADM-' + Date.now(), name: document.getElementById('adm-new-name').value.trim(), phone: document.getElementById('adm-new-phone').value.trim(), pin: document.getElementById('adm-new-pin').value.trim() }; if (r === 'MASTER') state.auth.masterAdmins.push(obj); else if (r === 'MANAGER') state.auth.managerAdmins.push(obj); else if (r === 'FINISHING') state.auth.finishingAdmins.push(obj); else state.auth.karigorAdmins.push(obj); persistState(); closeModal(); showToast('যুক্ত হয়েছে!', 'success'); renderApp(); }
@@ -2239,7 +2271,38 @@
     function handleFileToHiddenInput(e, id) { const f = e.target.files?.[0]; if (!f) return; const r = new FileReader(); r.onload = () => { const el = document.getElementById(id); if (el) el.value = r.result; showToast('ছবি লোড হয়েছে!', 'success'); }; r.readAsDataURL(f); }
     function handleMemoBannerUpload(e) { const f = e.target.files?.[0]; if (!f) return; const r = new FileReader(); r.onload = () => { document.getElementById('set-shop-memo-banner-data').value = r.result; document.getElementById('set-memo-banner-preview').innerHTML = `<img src="${r.result}" class="w-full max-h-28 object-contain rounded-lg" />`; }; r.readAsDataURL(f); }
     function clearMemoBannerImage() { document.getElementById('set-shop-memo-banner-data').value = ''; document.getElementById('set-memo-banner-preview').innerHTML = `<div class="text-[11px] text-slate-400 font-bold py-2 text-center">কোনো কাস্টম হেডার ছবি নেই</div>`; }
-    function saveShopSettingsForm(e) { e.preventDefault(); state.shop.nameBn = document.getElementById('set-shop-bn').value.trim(); state.shop.phones = document.getElementById('set-shop-phones').value.trim(); state.shop.address = document.getElementById('set-shop-addr').value.trim(); state.shop.memoNotice = document.getElementById('set-shop-notice').value; state.shop.logoImage = document.getElementById('set-shop-logo-data').value; state.shop.memoBannerImage = document.getElementById('set-shop-memo-banner-data').value; persistState(); showToast('✓ শোরুম তথ্য সেভ হয়েছে!', 'success'); renderApp(); }
+    function saveShopSettingsForm(e) {
+      e.preventDefault();
+      state.shop.nameBn = document.getElementById('set-shop-bn').value.trim();
+      state.shop.phones = document.getElementById('set-shop-phones').value.trim();
+      state.shop.address = document.getElementById('set-shop-addr').value.trim();
+      state.shop.memoNotice = document.getElementById('set-shop-notice').value;
+      state.shop.logoImage = document.getElementById('set-shop-logo-data').value;
+      state.shop.memoBannerImage = document.getElementById('set-shop-memo-banner-data').value;
+      const startVal = parseInt(toEnNum(document.getElementById('ms-order-start')?.value || '5656'), 10);
+      state.memoSettings = {
+        orderStartSerial: (!isNaN(startVal) && startVal > 0) ? startVal : 5656,
+        showLogo: Boolean(document.getElementById('ms-show-logo')?.checked),
+        showHeaderBanner: Boolean(document.getElementById('ms-show-banner')?.checked),
+        hidePrintHeader: Boolean(document.getElementById('ms-hide-header')?.checked),
+        leaveTopGap: Boolean(document.getElementById('ms-leave-gap')?.checked),
+        custShowName: Boolean(document.getElementById('ms-cust-name')?.checked),
+        custShowPhone: Boolean(document.getElementById('ms-cust-phone')?.checked),
+        custShowAddress: Boolean(document.getElementById('ms-cust-addr')?.checked),
+        custShowDiscount: Boolean(document.getElementById('ms-cust-disc')?.checked),
+        custShowDue: Boolean(document.getElementById('ms-cust-due')?.checked),
+        karShowName: Boolean(document.getElementById('ms-kar-name')?.checked),
+        karShowPhone: Boolean(document.getElementById('ms-kar-phone')?.checked),
+        karShowAddress: Boolean(document.getElementById('ms-kar-addr')?.checked),
+        karShowCode: Boolean(document.getElementById('ms-kar-code')?.checked),
+        karShowFee: Boolean(document.getElementById('ms-kar-fee')?.checked),
+        karPrintWithCustomer: Boolean(document.getElementById('ms-kar-with-cust')?.checked),
+        thankYouText: (document.getElementById('ms-thank-you')?.value || '').trim() || '★★ Thank you, please come again ★★'
+      };
+      persistState();
+      showToast('✓ দোকান ও মেমো সেটিংস সফলভাবে সেভ হয়েছে!', 'success');
+      renderApp();
+    }
     function saveWhatsAppApiSettings(e) { e.preventDefault(); state.whatsappApi = { enabled: Boolean(document.getElementById('wa-api-enabled').checked), apiUrl: document.getElementById('wa-api-url').value.trim(), instanceId: document.getElementById('wa-api-inst').value.trim(), token: document.getElementById('wa-api-token').value.trim() }; persistState(); showToast('✓ WhatsApp সেটিংস সেভ হয়েছে!', 'success'); }
     function saveSmsApiSettings(e) { e.preventDefault(); state.smsApi = { enabled: Boolean(document.getElementById('sms-api-enabled').checked), apiUrl: document.getElementById('sms-api-url').value.trim(), apiKey: document.getElementById('sms-api-key').value.trim(), senderId: document.getElementById('sms-api-sender').value.trim() }; persistState(); showToast('✓ SMS সেটিংস সেভ হয়েছে!', 'success'); }
     function downloadJsonBackup() { const b = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }), u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = `AlKarim_Backup_${new Date().toISOString().split('T')[0]}.json`; a.click(); URL.revokeObjectURL(u); }
@@ -2248,17 +2311,69 @@
     function renderSettings() {
       const masters = state.auth?.masterAdmins || [], managers = state.auth?.managerAdmins || [], karigorAdmins = state.auth?.karigorAdmins || [], finishingAdmins = state.auth?.finishingAdmins || [];
       const perms = state.rolePermissions || DEFAULT_PERMISSIONS, curSub = isMasterAdmin() ? activeSettingsSubTab : 'ADMIN', waCfg = state.whatsappApi || {}, smsCfg = state.smsApi || {};
+      const ms = { ...DEFAULT_MEMO_SETTINGS, ...(state.memoSettings || {}) };
       const permItems = [{key:'newOrder',label:'➕ নতুন অর্ডার নিতে ও এডিট করতে পারবে'},{key:'viewOrders',label:'📋 অর্ডার তালিকা দেখতে পারবে'},{key:'cuttingDone',label:'✂️ কাটিং ডান দিতে পারবে'},{key:'sewingDone',label:'🪡 সুইং ডান দিতে পারবে'},{key:'completeDone',label:'✨ কমপ্লিট ডান দিতে পারবে'},{key:'delivery',label:'📦 ডেলিভারি দিতে পারবে'},{key:'customers',label:'👥 কাস্টমার খাতা ও বকেয়া আদায়'},{key:'expenses',label:'💸 দৈনিক খরচ এন্ট্রি'}];
       const serialRows = [...masters.map((x)=>({...x,role:'MASTER',badge:'মাস্টার'})),...managers.map((x)=>({...x,role:'MANAGER',badge:'ম্যানেজার'})),...karigorAdmins.map((x)=>({...x,role:'KARIGOR',badge:'কারিগর'})),...finishingAdmins.map((x)=>({...x,role:'FINISHING',badge:'ফিনিশিং'}))];
       return `
         <div class="space-y-4">
           <div class="bg-white rounded-2xl p-3 border shadow-2xs flex flex-wrap gap-2 text-xs">
             <button type="button" onclick="activeSettingsSubTab='ADMIN'; renderApp();" class="px-4 py-2 rounded-xl font-extrabold cursor-pointer ${curSub==='ADMIN'?'royal-gradient text-amber-300':'bg-slate-100'}">🔐 ১. অ্যাডমিন ও লগইন</button>
-            ${isMasterAdmin()?`<button type="button" onclick="activeSettingsSubTab='PERMISSIONS'; renderApp();" class="px-4 py-2 rounded-xl font-extrabold cursor-pointer ${curSub==='PERMISSIONS'?'royal-gradient text-amber-300':'bg-slate-100'}">🛡️ ২. অ্যাক্সেস ও পারমিশন</button><button type="button" onclick="activeSettingsSubTab='SHOP'; renderApp();" class="px-4 py-2 rounded-xl font-extrabold cursor-pointer ${curSub==='SHOP'?'royal-gradient text-amber-300':'bg-slate-100'}">🏪 ৩. দোকান, লোগো ও মেমো</button><button type="button" onclick="activeSettingsSubTab='BACKUP'; renderApp();" class="px-4 py-2 rounded-xl font-extrabold cursor-pointer ${curSub==='BACKUP'?'royal-gradient text-amber-300':'bg-slate-100'}">💾 ৪. ব্যাকআপ, WhatsApp ও SMS</button>`:''}
+            ${isMasterAdmin()?`<button type="button" onclick="activeSettingsSubTab='PERMISSIONS'; renderApp();" class="px-4 py-2 rounded-xl font-extrabold cursor-pointer ${curSub==='PERMISSIONS'?'royal-gradient text-amber-300':'bg-slate-100'}">🛡️ ২. অ্যাক্সেস ও পারমিশন</button><button type="button" onclick="activeSettingsSubTab='SHOP'; renderApp();" class="px-4 py-2 rounded-xl font-extrabold cursor-pointer ${curSub==='SHOP'?'royal-gradient text-amber-300':'bg-slate-100'}">🧾 ৩. দোকান, লোগো ও মেমো সেটিংস</button><button type="button" onclick="activeSettingsSubTab='BACKUP'; renderApp();" class="px-4 py-2 rounded-xl font-extrabold cursor-pointer ${curSub==='BACKUP'?'royal-gradient text-amber-300':'bg-slate-100'}">💾 ৪. ব্যাকআপ, WhatsApp ও SMS</button>`:''}
           </div>
           ${curSub==='PERMISSIONS'&&isMasterAdmin()?`<div class="bg-white rounded-2xl p-5 border space-y-3 text-xs"><h3 class="text-base font-extrabold">🛡️ রোল ভিত্তিক অ্যাক্সেস ও পারমিশন কন্ট্রোল</h3><table class="w-full text-left border-collapse"><thead><tr class="bg-slate-50 border-b font-extrabold"><th class="p-3">কাজের বিবরণ</th><th class="p-3 text-center text-blue-800">ম্যানেজার</th><th class="p-3 text-center text-emerald-800">কারিগর</th><th class="p-3 text-center text-purple-800">ফিনিশিং ম্যান</th></tr></thead><tbody class="divide-y">${permItems.map((pm)=>`<tr><td class="p-3 font-bold">${pm.label}</td><td class="p-3 text-center"><input type="checkbox" ${perms.MANAGER?.[pm.key]?'checked':''} onchange="toggleRolePermission('MANAGER','${pm.key}',this.checked)" class="w-4 h-4 accent-blue-700 cursor-pointer" /></td><td class="p-3 text-center"><input type="checkbox" ${perms.KARIGOR?.[pm.key]?'checked':''} onchange="toggleRolePermission('KARIGOR','${pm.key}',this.checked)" class="w-4 h-4 accent-emerald-700 cursor-pointer" /></td><td class="p-3 text-center"><input type="checkbox" ${perms.FINISHING?.[pm.key]?'checked':''} onchange="toggleRolePermission('FINISHING','${pm.key}',this.checked)" class="w-4 h-4 accent-purple-700 cursor-pointer" /></td></tr>`).join('')}</tbody></table></div>`:''}
           ${curSub==='ADMIN'?`<div class="bg-white rounded-2xl p-5 border space-y-4 text-xs"><div class="flex justify-between items-center"><h3 class="text-base font-extrabold">অ্যাডমিন তালিকা</h3><div class="flex gap-2">${isMasterAdmin()?`<button type="button" onclick="openAddSmartAdminModal('MANAGER')" class="px-3.5 py-1.5 rounded-xl bg-emerald-800 text-amber-300 font-extrabold cursor-pointer">+ নতুন অ্যাডমিন</button>`:''}<button type="button" onclick="logoutCurrentUser()" class="px-3 py-1.5 rounded-xl bg-rose-600 text-white font-bold cursor-pointer">🚪 লগআউট</button></div></div><div class="divide-y border rounded-xl overflow-hidden">${serialRows.map((it,i)=>`<div class="px-4 py-3 flex justify-between items-center hover:bg-slate-50"><div class="cursor-pointer" onclick="activateRoleWithRemember('${it.role}','${it.id}','${it.name}')"><b>${toBnNum(i+1)}. ${it.name}</b> — ${it.badge} <div class="text-[10px] text-slate-500">${it.phone||'-'}</div></div>${isMasterAdmin()?`<button type="button" onclick="deleteSmartAdminAccount('${it.role}','${it.id}')" class="px-2 py-1 rounded bg-rose-50 text-rose-700 font-bold cursor-pointer">✕</button>`:''}</div>`).join('')}</div>${isMasterAdmin()?`<form onsubmit="saveAdminRolesSetup(event)" class="space-y-3 pt-2 border-t">${[['masterAdmins','ma','মাস্টার'],['managerAdmins','mgr','ম্যানেজার'],['karigorAdmins','krga','কারিগর'],['finishingAdmins','fna','ফিনিশিং ম্যান']].map(([k,pf,lbl])=>`<div class="p-3 rounded-xl bg-slate-50 border space-y-2"><div class="font-extrabold">${lbl}</div>${(state.auth[k]||[]).length===0?`<div class="text-slate-400">কোনো ${lbl} নেই</div>`:(state.auth[k]||[]).map((a,idx)=>`<div class="flex flex-wrap gap-1.5"><input id="${pf}-name-${idx}" type="text" value="${a.name}" class="flex-1 px-2.5 py-1.5 rounded border font-bold" /><input id="${pf}-phone-${idx}" type="tel" value="${a.phone||''}" class="w-28 px-2 py-1.5 rounded border font-bold" /><input id="${pf}-pin-${idx}" type="text" value="${a.pin||''}" class="w-24 px-2 py-1.5 rounded border font-extrabold text-center" /></div>`).join('')}</div>`).join('')}<button type="submit" class="px-5 py-2 rounded-xl bg-emerald-800 text-amber-300 font-extrabold cursor-pointer">✓ সেভ করুন</button></form>`:''}</div>`:''}
-          ${curSub==='SHOP'&&isMasterAdmin()?`<div class="bg-white rounded-2xl p-5 border text-xs"><form onsubmit="saveShopSettingsForm(event)" class="space-y-3"><div class="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border"><div class="w-12 h-12">${getRoyalBrandLogoSvg('set-logo')}</div><label class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-extrabold cursor-pointer">লোগো আপলোড<input type="file" accept="image/*" onchange="handleFileToHiddenInput(event,'set-shop-logo-data')" class="hidden" /></label><input id="set-shop-logo-data" type="hidden" value="${state.shop.logoImage||''}" /></div><div class="p-3 rounded-xl bg-emerald-50/50 border space-y-2"><div class="flex justify-between"><b>মেমো হেডার ছবি (2400×420)</b><div class="flex gap-1.5"><label class="px-3 py-1 rounded bg-emerald-700 text-white font-bold cursor-pointer">আপলোড<input type="file" accept="image/*" onchange="handleMemoBannerUpload(event)" class="hidden" /></label><button type="button" onclick="clearMemoBannerImage()" class="px-2 py-1 rounded bg-rose-50 text-rose-700 font-bold cursor-pointer">✕</button></div></div><div id="set-memo-banner-preview">${state.shop.memoBannerImage?`<img src="${state.shop.memoBannerImage}" class="w-full max-h-24 object-contain" />`:'<div class="text-slate-400 text-center">ডিফল্ট হেডার</div>'}</div><input id="set-shop-memo-banner-data" type="hidden" value="${state.shop.memoBannerImage||''}" /></div><div class="grid grid-cols-2 gap-2"><input id="set-shop-bn" type="text" value="${state.shop.nameBn}" required class="px-3 py-2 rounded-xl border font-bold" /><input id="set-shop-phones" type="text" value="${state.shop.phones}" required class="px-3 py-2 rounded-xl border font-bold" /></div><input id="set-shop-addr" type="text" value="${state.shop.address}" required class="w-full px-3 py-2 rounded-xl border font-bold" /><textarea id="set-shop-notice" rows="3" class="w-full px-3 py-2 rounded-xl border font-bold">${state.shop.memoNotice}</textarea><button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-700 text-white font-extrabold cursor-pointer">✓ শোরুম তথ্য সেভ</button></form></div>`:''}
+          ${curSub==='SHOP'&&isMasterAdmin()?`
+            <div class="bg-white rounded-2xl p-5 border text-xs">
+              <form onsubmit="saveShopSettingsForm(event)" class="space-y-4">
+                <div class="p-4 rounded-2xl bg-amber-50 border-2 border-amber-400 space-y-2">
+                  <div class="font-extrabold text-sm text-amber-950">🔢 অর্ডার / মেমো শুরুর সিরিয়াল নম্বর (ম্যানুয়াল)</div>
+                  <p class="text-[11px] text-amber-900">আপনার চলমান মেমো নম্বরটি এখানে লিখে সেভ করুন। পরবর্তী নতুন অর্ডার এই সংখ্যা থেকেই শুরু হবে (আগের অর্ডারের চেয়ে ছোট দিলে ডুপ্লিকেট হবে না)।</p>
+                  <input id="ms-order-start" type="number" min="1" value="${ms.orderStartSerial}" required class="w-full sm:w-56 px-3.5 py-2.5 rounded-xl border-2 border-amber-500 bg-white text-lg font-extrabold text-slate-900 outline-none" />
+                </div>
+
+                <div class="p-4 rounded-2xl bg-slate-50 border space-y-3">
+                  <div class="font-extrabold text-sm text-slate-900">🖨️ সাধারণ মেমো ও হেডার সেটিংস</div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <label class="flex items-center justify-between p-2.5 rounded-xl bg-white border cursor-pointer"><span class="font-bold">লোগো রাখবেন</span><input id="ms-show-logo" type="checkbox" ${ms.showLogo?'checked':''} class="w-4 h-4 accent-emerald-700" /></label>
+                    <label class="flex items-center justify-between p-2.5 rounded-xl bg-white border cursor-pointer"><span class="font-bold">প্রিন্ট পেজে হেডার ছবি রাখবেন</span><input id="ms-show-banner" type="checkbox" ${ms.showHeaderBanner?'checked':''} class="w-4 h-4 accent-emerald-700" /></label>
+                    <label class="flex items-center justify-between p-2.5 rounded-xl bg-white border cursor-pointer"><span class="font-bold">হেডার সেকশন লুকান (Hide Header)</span><input id="ms-hide-header" type="checkbox" ${ms.hidePrintHeader?'checked':''} class="w-4 h-4 accent-emerald-700" /></label>
+                    <label class="flex items-center justify-between p-2.5 rounded-xl bg-white border cursor-pointer"><span class="font-bold">উপরে ফাঁকা জায়গা রাখুন (প্যাডের জন্য)</span><input id="ms-leave-gap" type="checkbox" ${ms.leaveTopGap?'checked':''} class="w-4 h-4 accent-emerald-700" /></label>
+                  </div>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200 space-y-3">
+                  <div class="font-extrabold text-sm text-emerald-950">👤 কাস্টমার কপি সেটিংস</div>
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <label class="flex items-center justify-between p-2.5 rounded-xl bg-white border cursor-pointer"><span class="font-bold">গ্রাহকের নাম</span><input id="ms-cust-name" type="checkbox" ${ms.custShowName?'checked':''} class="w-4 h-4 accent-emerald-700" /></label>
+                    <label class="flex items-center justify-between p-2.5 rounded-xl bg-white border cursor-pointer"><span class="font-bold">গ্রাহকের ফোন</span><input id="ms-cust-phone" type="checkbox" ${ms.custShowPhone?'checked':''} class="w-4 h-4 accent-emerald-700" /></label>
+                    <label class="flex items-center justify-between p-2.5 rounded-xl bg-white border cursor-pointer"><span class="font-bold">গ্রাহকের ঠিকানা</span><input id="ms-cust-addr" type="checkbox" ${ms.custShowAddress?'checked':''} class="w-4 h-4 accent-emerald-700" /></label>
+                    <label class="flex items-center justify-between p-2.5 rounded-xl bg-white border cursor-pointer"><span class="font-bold">ডিসকাউন্ট দেখাবেন</span><input id="ms-cust-disc" type="checkbox" ${ms.custShowDiscount?'checked':''} class="w-4 h-4 accent-emerald-700" /></label>
+                    <label class="flex items-center justify-between p-2.5 rounded-xl bg-white border cursor-pointer"><span class="font-bold">বকেয়ার হিসাব রাখবেন</span><input id="ms-cust-due" type="checkbox" ${ms.custShowDue?'checked':''} class="w-4 h-4 accent-emerald-700" /></label>
+                  </div>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-blue-50/60 border border-blue-200 space-y-3">
+                  <div class="font-extrabold text-sm text-blue-950">✂️ কারিগর কপি সেটিংস</div>
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <label class="flex items-center justify-between p-2.5 rounded-xl bg-white border cursor-pointer"><span class="font-bold">গ্রাহকের নাম</span><input id="ms-kar-name" type="checkbox" ${ms.karShowName?'checked':''} class="w-4 h-4 accent-blue-700" /></label>
+                    <label class="flex items-center justify-between p-2.5 rounded-xl bg-white border cursor-pointer"><span class="font-bold">গ্রাহকের ফোন</span><input id="ms-kar-phone" type="checkbox" ${ms.karShowPhone?'checked':''} class="w-4 h-4 accent-blue-700" /></label>
+                    <label class="flex items-center justify-between p-2.5 rounded-xl bg-white border cursor-pointer"><span class="font-bold">গ্রাহকের ঠিকানা</span><input id="ms-kar-addr" type="checkbox" ${ms.karShowAddress?'checked':''} class="w-4 h-4 accent-blue-700" /></label>
+                    <label class="flex items-center justify-between p-2.5 rounded-xl bg-white border cursor-pointer"><span class="font-bold">কোড দেখাবেন (Code)</span><input id="ms-kar-code" type="checkbox" ${ms.karShowCode?'checked':''} class="w-4 h-4 accent-blue-700" /></label>
+                    <label class="flex items-center justify-between p-2.5 rounded-xl bg-white border cursor-pointer"><span class="font-bold">কারিগর ফি দেখাবেন</span><input id="ms-kar-fee" type="checkbox" ${ms.karShowFee?'checked':''} class="w-4 h-4 accent-blue-700" /></label>
+                    <label class="flex items-center justify-between p-2.5 rounded-xl bg-white border cursor-pointer"><span class="font-bold">কাস্টমার কপির সাথেই প্রিন্ট</span><input id="ms-kar-with-cust" type="checkbox" ${ms.karPrintWithCustomer?'checked':''} class="w-4 h-4 accent-blue-700" /></label>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border"><div class="w-12 h-12">${getRoyalBrandLogoSvg('set-logo')}</div><label class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-extrabold cursor-pointer">লোগো আপলোড<input type="file" accept="image/*" onchange="handleFileToHiddenInput(event,'set-shop-logo-data')" class="hidden" /></label><input id="set-shop-logo-data" type="hidden" value="${state.shop.logoImage||''}" /></div>
+                <div class="p-3 rounded-xl bg-emerald-50/50 border space-y-2"><div class="flex justify-between"><b>মেমো হেডার ছবি (2400×420)</b><div class="flex gap-1.5"><label class="px-3 py-1 rounded bg-emerald-700 text-white font-bold cursor-pointer">আপলোড<input type="file" accept="image/*" onchange="handleMemoBannerUpload(event)" class="hidden" /></label><button type="button" onclick="clearMemoBannerImage()" class="px-2 py-1 rounded bg-rose-50 text-rose-700 font-bold cursor-pointer">✕</button></div></div><div id="set-memo-banner-preview">${state.shop.memoBannerImage?`<img src="${state.shop.memoBannerImage}" class="w-full max-h-24 object-contain" />`:'<div class="text-slate-400 text-center">ডিফল্ট হেডার</div>'}</div><input id="set-shop-memo-banner-data" type="hidden" value="${state.shop.memoBannerImage||''}" /></div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><input id="set-shop-bn" type="text" value="${escapeHtmlAttr(state.shop.nameBn)}" required class="px-3 py-2 rounded-xl border font-bold" /><input id="set-shop-phones" type="text" value="${escapeHtmlAttr(state.shop.phones)}" required class="px-3 py-2 rounded-xl border font-bold" /></div>
+                <input id="set-shop-addr" type="text" value="${escapeHtmlAttr(state.shop.address)}" required class="w-full px-3 py-2 rounded-xl border font-bold" />
+                <div><label class="block font-bold mb-1">ধন্যবাদ বার্তা (কাস্টমার কপির নিচে)</label><input id="ms-thank-you" type="text" value="${escapeHtmlAttr(ms.thankYouText)}" class="w-full px-3 py-2 rounded-xl border font-bold" /></div>
+                <div><label class="block font-bold mb-1">শর্তাবলি ও নোটিশ</label><textarea id="set-shop-notice" rows="4" class="w-full px-3 py-2 rounded-xl border font-bold">${escapeHtmlAttr(state.shop.memoNotice)}</textarea></div>
+                <button type="submit" class="px-6 py-3 rounded-xl royal-gradient text-amber-300 font-extrabold text-sm shadow cursor-pointer">✓ দোকান ও মেমো সেটিংস সেভ করুন</button>
+              </form>
+            </div>
+          `:''}
           ${curSub==='BACKUP'&&isMasterAdmin()?`<div class="space-y-4 text-xs"><div class="bg-white rounded-2xl p-5 border space-y-2"><h3 class="font-extrabold">📩 SMS গেটওয়ে</h3><form onsubmit="saveSmsApiSettings(event)" class="space-y-2"><label class="flex items-center gap-2 font-bold"><input id="sms-api-enabled" type="checkbox" ${smsCfg.enabled?'checked':''} /><span>সক্রিয় করুন</span></label><div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><input id="sms-api-url" type="text" value="${smsCfg.apiUrl||''}" placeholder="API URL" class="px-3 py-2 rounded border" /><input id="sms-api-key" type="password" value="${smsCfg.apiKey||''}" placeholder="API Key" class="px-3 py-2 rounded border" /><input id="sms-api-sender" type="text" value="${smsCfg.senderId||''}" placeholder="Sender ID" class="px-3 py-2 rounded border" /></div><button type="submit" class="px-4 py-2 rounded-xl bg-indigo-700 text-white font-extrabold cursor-pointer">✓ SMS সেভ</button></form></div><div class="bg-white rounded-2xl p-5 border space-y-2"><h3 class="font-extrabold">📲 WhatsApp API</h3><form onsubmit="saveWhatsAppApiSettings(event)" class="space-y-2"><label class="flex items-center gap-2 font-bold"><input id="wa-api-enabled" type="checkbox" ${waCfg.enabled?'checked':''} /><span>সক্রিয় করুন</span></label><div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><input id="wa-api-url" type="text" value="${waCfg.apiUrl||''}" placeholder="API URL" class="px-3 py-2 rounded border" /><input id="wa-api-inst" type="text" value="${waCfg.instanceId||''}" placeholder="Instance ID" class="px-3 py-2 rounded border" /><input id="wa-api-token" type="password" value="${waCfg.token||''}" placeholder="Token" class="px-3 py-2 rounded border" /></div><button type="submit" class="px-4 py-2 rounded-xl bg-green-700 text-white font-extrabold cursor-pointer">✓ WhatsApp সেভ</button></form></div><div class="bg-white rounded-2xl p-5 border flex flex-wrap gap-2"><button type="button" onclick="downloadJsonBackup()" class="px-4 py-2 rounded-xl bg-slate-900 text-amber-300 font-extrabold cursor-pointer">⬇️ ব্যাকআপ ডাউনলোড</button><label class="px-4 py-2 rounded-xl bg-emerald-50 border border-emerald-300 font-extrabold cursor-pointer">⬆️ রিস্টোর<input type="file" accept=".json" onchange="restoreJsonBackup(event)" class="hidden" /></label><button type="button" onclick="openResetAllDataModal()" class="px-4 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-300 font-extrabold cursor-pointer">🗑️ সব রিসেট</button></div></div>`:''}
         </div>
       `;
