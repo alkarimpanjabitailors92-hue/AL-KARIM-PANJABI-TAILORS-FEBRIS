@@ -3,6 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#064e3b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="আল-কারীম ERP" />
   <title>আল-কারীম পাঞ্জাবী টেইলার্স এন্ড ফেব্রিক্স — ERP</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -34,6 +38,99 @@
   <div id="print-area" class="hidden"></div>
 
   <script>
+    // ==========================================
+    // PWA (PROGRESSIVE WEB APP) INSTALL ENGINE
+    // ==========================================
+    let deferredPwaPrompt = null;
+    let isAppInstalled = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+    (function initPwaManifestAndSw() {
+      try {
+        const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#064e3b"/><circle cx="256" cy="256" r="196" fill="none" stroke="#fbbf24" stroke-width="18"/><path d="M176 176 L256 112 L336 176 L336 368 L176 368 Z" fill="none" stroke="#fde68a" stroke-width="16" stroke-linejoin="round"/><path d="M256 112 L256 272" stroke="#fbbf24" stroke-width="16" stroke-linecap="round"/><circle cx="256" cy="192" r="12" fill="#fbbf24"/><circle cx="256" cy="232" r="12" fill="#fbbf24"/></svg>`;
+        const iconUrl = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(iconSvg)));
+        const appleLink = document.createElement('link');
+        appleLink.rel = 'apple-touch-icon';
+        appleLink.href = iconUrl;
+        document.head.appendChild(appleLink);
+
+        const manifestObj = {
+          name: 'আল-কারীম পাঞ্জাবী টেইলার্স ERP',
+          short_name: 'আল-কারীম ERP',
+          start_url: './index.html',
+          scope: './',
+          display: 'standalone',
+          orientation: 'portrait',
+          background_color: '#064e3b',
+          theme_color: '#064e3b',
+          icons: [
+            { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+            { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+          ]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/json' });
+        const manifestLink = document.createElement('link');
+        manifestLink.rel = 'manifest';
+        manifestLink.href = URL.createObjectURL(manifestBlob);
+        document.head.appendChild(manifestLink);
+
+        if ('serviceWorker' in navigator) {
+          const swCode = `
+            self.addEventListener('install', (e) => self.skipWaiting());
+            self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+            self.addEventListener('fetch', (e) => {
+              e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+            });
+          `;
+          const swBlob = new Blob([swCode], { type: 'text/javascript' });
+          navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+        }
+      } catch (err) {}
+    })();
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPwaPrompt = e;
+      if (typeof renderApp === 'function') renderApp();
+    });
+
+    window.addEventListener('appinstalled', () => {
+      isAppInstalled = true;
+      deferredPwaPrompt = null;
+      if (typeof showToast === 'function') showToast('✓ আল-কারীম ERP সফলভাবে ইনস্টল হয়েছে!', 'success');
+      if (typeof renderApp === 'function') renderApp();
+    });
+
+    function triggerPwaInstall() {
+      if (deferredPwaPrompt) {
+        deferredPwaPrompt.prompt();
+        deferredPwaPrompt.userChoice.then((choice) => {
+          if (choice.outcome === 'accepted') {
+            isAppInstalled = true;
+            deferredPwaPrompt = null;
+          }
+          renderApp();
+        });
+      } else {
+        openModal(`
+          <div class="px-5 py-4 border-b royal-gradient text-white flex justify-between items-center">
+            <h3 class="text-sm font-extrabold text-amber-300">📲 ফোনে অ্যাপ ইনস্টল করার নিয়ম</h3>
+            <button type="button" onclick="closeModal()" class="text-white cursor-pointer">✕</button>
+          </div>
+          <div class="p-5 space-y-3 text-xs text-slate-700 leading-relaxed">
+            <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+              <div class="font-extrabold text-emerald-950 mb-1">Android (Chrome ব্রাউজার):</div>
+              <div>১. ব্রাউজারের উপরে ডান কোণায় <b>তিন ডট (⋮)</b> বাটনে চাপ দিন।<br>২. <b>"Install app"</b> অথবা <b>"Add to Home screen"</b> সিলেক্ট করুন।</div>
+            </div>
+            <div class="p-3 rounded-xl bg-blue-50 border border-blue-200">
+              <div class="font-extrabold text-blue-950 mb-1">iPhone (Safari ব্রাউজার):</div>
+              <div>১. নিচের <b>Share (□↑)</b> বাটনে চাপ দিন।<br>২. <b>"Add to Home Screen"</b> সিলেক্ট করুন।</div>
+            </div>
+            <button type="button" onclick="closeModal()" class="w-full py-2.5 rounded-xl bg-emerald-800 text-amber-300 font-extrabold cursor-pointer">ঠিক আছে</button>
+          </div>
+        `, 'max-w-sm');
+      }
+    }
+
     // ==========================================
     // 0. SAFE STORAGE & HTML VIEWER FALLBACK
     // ==========================================
@@ -719,7 +816,7 @@
           <aside class="fixed lg:static inset-y-0 left-0 z-40 w-64 royal-gradient text-white flex flex-col transition-transform duration-200 ${state.sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}">
             <div class="p-4 border-b border-emerald-800 flex items-center gap-3"><div class="w-11 h-11 shrink-0">${getRoyalBrandLogoSvg('sb')}</div><div class="min-w-0"><div class="font-extrabold text-sm text-amber-300 truncate">${state.shop.nameBn}</div><div class="text-[11px] text-emerald-100 truncate">${state.shop.address}</div><div class="text-[10px] text-amber-200 font-bold truncate">মোবাইলঃ ${state.shop.phones}</div></div></div>
             <nav class="flex-1 p-3 space-y-1 overflow-y-auto text-xs">${navItems.map((it) => `<button type="button" onclick="navigateToTab('${it.id}')" class="w-full px-3.5 py-2.5 rounded-xl flex items-center gap-2.5 font-extrabold transition cursor-pointer ${state.activeTab === it.id ? 'bg-amber-400 text-slate-950 shadow' : 'text-emerald-100 hover:bg-white/10'}"><span class="text-base">${it.icon}</span><span>${it.label}</span></button>`).join('')}</nav>
-            <div class="p-3 border-t border-emerald-800 space-y-2 text-[11px] text-emerald-200"><div class="flex items-center justify-between"><span class="truncate font-bold">${state.auth.activeUserName || 'ইউজার'}</span><button type="button" onclick="logoutCurrentUser()" class="px-2 py-1 rounded bg-rose-600/80 hover:bg-rose-600 text-white font-bold cursor-pointer">লগআউট</button></div><div class="flex items-center justify-between"><span>${cloudSyncStatus === 'LIVE' ? '☁️ লাইভ সিঙ্ক চালু' : '📴 অফলাইন মোড'}</span><span class="font-bold text-amber-300">v6.6</span></div></div>
+            <div class="p-3 border-t border-emerald-800 space-y-2 text-[11px] text-emerald-200">${!isAppInstalled ? `<button type="button" onclick="triggerPwaInstall()" class="w-full py-2 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold flex items-center justify-center gap-1.5 shadow cursor-pointer"><span>📲</span><span>অ্যাপ ইনস্টল করুন</span></button>` : ''}<div class="flex items-center justify-between"><span class="truncate font-bold">${state.auth.activeUserName || 'ইউজার'}</span><button type="button" onclick="logoutCurrentUser()" class="px-2 py-1 rounded bg-rose-600/80 hover:bg-rose-600 text-white font-bold cursor-pointer">লগআউট</button></div><div class="flex items-center justify-between"><span>${cloudSyncStatus === 'LIVE' ? '☁️ লাইভ সিঙ্ক চালু' : '📴 অফলাইন মোড'}</span><span class="font-bold text-amber-300">v6.7</span></div></div>
           </aside>
           <div class="flex-1 flex flex-col min-w-0">
             <header class="sticky top-0 z-20 bg-white border-b border-slate-200 px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2 shadow-2xs">
@@ -1004,7 +1101,7 @@
           <div class="grid grid-cols-3 gap-2.5">
             <div><label class="block font-bold mb-1">পরিমাণ (Qty)</label><input id="grm-qty" type="number" min="1" value="${existing ? existing.qty : 1}" required class="w-full px-3 py-2 rounded-xl border border-emerald-400 font-extrabold text-sm" /></div>
             <div><label class="block font-bold mb-1">দাম / সেলাই মজুরি (৳)</label><input id="grm-price" type="number" min="0" data-base="${basePrice}" value="${existing ? existing.price : basePrice}" required class="w-full px-3 py-2 rounded-xl border font-extrabold text-sm bg-emerald-50/40" /></div>
-            <div><label class="block font-bold mb-1">প্রায়োরিটি</label><select id="grm-priority" class="w-full px-2.5 py-2 rounded-xl border font-extrabold text-sm"><option value="Normal" ${prevPriority === 'Normal' ? 'selected' : ''}>Normal</option><option value="Urgent" ${prevPriority === 'Urgent' ? 'selected' : ''}>🔥 Urgent</option><option value="VIP" ${prevPriority === 'VIP' ? 'selected' : ''}>?? VIP</option></select></div>
+            <div><label class="block font-bold mb-1">প্রায়োরিটি</label><select id="grm-priority" class="w-full px-2.5 py-2 rounded-xl border font-extrabold text-sm"><option value="Normal" ${prevPriority === 'Normal' ? 'selected' : ''}>Normal</option><option value="Urgent" ${prevPriority === 'Urgent' ? 'selected' : ''}>🔥 Urgent</option><option value="VIP" ${prevPriority === 'VIP' ? 'selected' : ''}>👑 VIP</option></select></div>
           </div>
           <input id="grm-kfee" type="hidden" data-base="${baseKarFee}" value="${existing ? existing.karigorFee : baseKarFee}" />
           <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
