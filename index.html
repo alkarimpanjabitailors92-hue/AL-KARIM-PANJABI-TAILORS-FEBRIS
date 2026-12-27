@@ -7,10 +7,6 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="- ERP" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
-  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
-  <link rel="manifest" href="./manifest.json" />
   <title>-      ERP</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -20,7 +16,7 @@
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <style>
-    body { font-family: 'Hind Siliguri', 'Noto Sans Bengali', 'Kalpurush', 'SolaimanLipi', 'Inter', system-ui, sans-serif; overflow-x: hidden; }
+    body { font-family: 'Hind Siliguri', 'Inter', sans-serif; overflow-x: hidden; }
     .royal-gradient { background: linear-gradient(135deg, #064e3b 0%, #065f46 55%, #047857 100%); }
     @media print {
       @page { size: A4 portrait; margin: 4mm; }
@@ -48,8 +44,35 @@
     let deferredPwaPrompt = null;
     let isAppInstalled = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 
-    (function initPwaSw() {
+    (function initPwaManifestAndSw() {
       try {
+        const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#064e3b"/><circle cx="256" cy="256" r="196" fill="none" stroke="#fbbf24" stroke-width="18"/><path d="M176 176 L256 112 L336 176 L336 368 L176 368 Z" fill="none" stroke="#fde68a" stroke-width="16" stroke-linejoin="round"/><path d="M256 112 L256 272" stroke="#fbbf24" stroke-width="16" stroke-linecap="round"/><circle cx="256" cy="192" r="12" fill="#fbbf24"/><circle cx="256" cy="232" r="12" fill="#fbbf24"/></svg>`;
+        const iconUrl = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(iconSvg)));
+        const appleLink = document.createElement('link');
+        appleLink.rel = 'apple-touch-icon';
+        appleLink.href = iconUrl;
+        document.head.appendChild(appleLink);
+
+        const manifestObj = {
+          name: '-   ERP',
+          short_name: '- ERP',
+          start_url: './index.html',
+          scope: './',
+          display: 'standalone',
+          orientation: 'portrait',
+          background_color: '#064e3b',
+          theme_color: '#064e3b',
+          icons: [
+            { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+            { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+          ]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/json' });
+        const manifestLink = document.createElement('link');
+        manifestLink.rel = 'manifest';
+        manifestLink.href = URL.createObjectURL(manifestBlob);
+        document.head.appendChild(manifestLink);
+
         if ('serviceWorker' in navigator) {
           const swCode = `
             self.addEventListener('install', (e) => self.skipWaiting());
