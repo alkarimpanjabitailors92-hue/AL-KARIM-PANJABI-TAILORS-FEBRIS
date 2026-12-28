@@ -132,6 +132,22 @@
     const REMEMBERED_AUTH_KEY = 'ALKARIM_ERP_REMEMBERED_AUTH_V1';
     const DEFAULT_MEMO_NOTICE = '১. অর্ডার ও ডেলিভারির সময় মাপ ও ডিজাইন ভালোভাবে যাচাই করে নেবেন।\n২. অর্ডার কনফার্মের জন্য নির্ধারিত অগ্রিম প্রদান করতে হবে।\n৩. অর্ডার গ্রহণের পর অগ্রিম টাকা ফেরতযোগ্য নয়।\n৪. নির্ধারিত ডেলিভারির তারিখে পোশাক সংগ্রহ করার অনুরোধ রইল।\n৫. কাস্টমাইজড অর্ডারে বিশেষ শর্ত প্রযোজ্য ও অনাকাঙ্ক্ষিত কারণে সময় পরিবর্তন হতে পারে।';
 
+    const DEFAULT_SMS_TEMPLATES = {
+      order: 'আসসালামু আলাইকুম {name}, {shop}-এ আপনার অর্ডার (মেমো #{memo}) কনফার্ম হয়েছে। ডেলিভারি: {delivery}, বিল: {bill}, জমা: {paid}, বাকি: {due}। ধন্যবাদ!',
+      ready: 'আসসালামু আলাইকুম {name}, আপনার অর্ডারকৃত পোশাক (মেমো #{memo}) প্রস্তুত (Ready) হয়েছে। বিল: {bill}, জমা: {paid}, বাকি: {due}। {shop} থেকে ডেলিভারি নিন। ধন্যবাদ!',
+      delivered: 'আসসালামু আলাইকুম {name}, {shop} থেকে আপনার অর্ডার (মেমো #{memo}) ডেলিভারি সম্পন্ন হয়েছে। মোট বিল: {bill}, জমা: {paid}, বাকি: {due}। আমাদের সাথে থাকার জন্য ধন্যবাদ!'
+    };
+    const DEFAULT_SMS_API = {
+      enabled: false,
+      apiUrl: '',
+      apiKey: '',
+      senderId: '',
+      sendOnOrder: true,
+      sendOnReady: true,
+      sendOnDelivered: true,
+      templates: { ...DEFAULT_SMS_TEMPLATES }
+    };
+
     const DEFAULT_MEMO_SETTINGS = {
       orderStartSerial: 5656,
       showLogo: true,
@@ -329,7 +345,7 @@
         auth: { activeRole: remembered?.role || '', activeUserId: remembered?.userId || '', activeUserName: remembered?.userName || '', masterAdmins: [], managerAdmins: [], karigorAdmins: [], finishingAdmins: [] },
         rolePermissions: JSON.parse(JSON.stringify(DEFAULT_PERMISSIONS)),
         whatsappApi: { enabled: false, apiUrl: '', instanceId: '', token: '' },
-        smsApi: { enabled: false, apiUrl: '', apiKey: '', senderId: '' },
+        smsApi: JSON.parse(JSON.stringify(DEFAULT_SMS_API)),
         orderForm: { orderDate: today, deliveryDate: nextWeek, customerPhone: '', customerName: '', customerAddress: '', discount: 0, paidAmount: 0, paymentMethod: 'Cash' },
         garments: JSON.parse(JSON.stringify(DEFAULT_GARMENTS)),
         inventory: JSON.parse(JSON.stringify(DEFAULT_INVENTORY)),
@@ -362,7 +378,7 @@
           auth: { ...fallback.auth, ...(saved.auth || {}) },
           rolePermissions: { MANAGER: { ...DEFAULT_PERMISSIONS.MANAGER, ...(sp.MANAGER || {}) }, KARIGOR: { ...DEFAULT_PERMISSIONS.KARIGOR, ...(sp.KARIGOR || {}) }, FINISHING: { ...DEFAULT_PERMISSIONS.FINISHING, ...(sp.FINISHING || {}) } },
           whatsappApi: { ...fallback.whatsappApi, ...(saved.whatsappApi || {}) },
-          smsApi: { ...fallback.smsApi, ...(saved.smsApi || {}) },
+          smsApi: { ...DEFAULT_SMS_API, ...(saved.smsApi || {}), templates: { ...DEFAULT_SMS_TEMPLATES, ...((saved.smsApi && saved.smsApi.templates) || {}) } },
           orderForm: { ...fallback.orderForm },
           garments: Array.isArray(saved.garments) && saved.garments.length ? saved.garments : fallback.garments,
           inventory: Array.isArray(saved.inventory) && saved.inventory.length ? saved.inventory : fallback.inventory,
@@ -442,7 +458,7 @@
               }
               if (remote.rolePermissions) state.rolePermissions = { MANAGER: { ...DEFAULT_PERMISSIONS.MANAGER, ...(remote.rolePermissions.MANAGER || {}) }, KARIGOR: { ...DEFAULT_PERMISSIONS.KARIGOR, ...(remote.rolePermissions.KARIGOR || {}) }, FINISHING: { ...DEFAULT_PERMISSIONS.FINISHING, ...(remote.rolePermissions.FINISHING || {}) } };
               if (remote.whatsappApi) state.whatsappApi = { ...state.whatsappApi, ...remote.whatsappApi };
-              if (remote.smsApi) state.smsApi = { ...state.smsApi, ...remote.smsApi };
+              if (remote.smsApi) state.smsApi = { ...DEFAULT_SMS_API, ...state.smsApi, ...remote.smsApi, templates: { ...DEFAULT_SMS_TEMPLATES, ...(state.smsApi?.templates || {}), ...(remote.smsApi.templates || {}) } };
               if (Array.isArray(remote.garments) && remote.garments.length) {
                 state.garments = remote.garments;
                 state.garments.forEach((g) => { ensureDefaultDropdownsForGarment(g); });
@@ -596,13 +612,30 @@
       } else window.open(waUrl, '_blank');
     }
     function buildSmsText(ord, mode = 'ORDER') {
-      const bd = calculateFinancials([ord]).orderBreakdown[0], memoNo = toEnNum(String(ord.id || '').replace('ORD-', ''));
-      if (mode === 'READY') return `Assalamu Alaikum ${ord.customerName}, your order (Memo #${memoNo}) is READY at ${state.shop.nameBn}. Bill: ${formatTkEn(bd.netTotal)}, Paid: ${formatTkEn(ord.paidAmount)}, Due: ${formatTkEn(bd.due)}.`;
-      if (mode === 'DELIVERED') return `Assalamu Alaikum ${ord.customerName}, your order (Memo #${memoNo}) has been DELIVERED. Total: ${formatTkEn(bd.netTotal)}, Paid: ${formatTkEn(ord.paidAmount)}, Due: ${formatTkEn(bd.due)}. Thank you!`;
-      return `Assalamu Alaikum ${ord.customerName}, order (Memo #${memoNo}) received at ${state.shop.nameBn}. Delivery: ${formatDateNice(ord.deliveryDate)}. Bill: ${formatTkEn(bd.netTotal)}, Paid: ${formatTkEn(ord.paidAmount)}, Due: ${formatTkEn(bd.due)}.`;
+      const bd = calculateFinancials([ord]).orderBreakdown[0];
+      const memoNo = toEnNum(String(ord.id || '').replace('ORD-', ''));
+      const tpls = { ...DEFAULT_SMS_TEMPLATES, ...(state.smsApi?.templates || {}) };
+      const rawTpl = mode === 'READY' ? tpls.ready : mode === 'DELIVERED' ? tpls.delivered : tpls.order;
+      return String(rawTpl || '')
+        .replace(/\{name\}/g, ord.customerName || 'সম্মানিত গ্রাহক')
+        .replace(/\{memo\}/g, memoNo)
+        .replace(/\{bill\}/g, formatTkEn(bd.netTotal))
+        .replace(/\{paid\}/g, formatTkEn(ord.paidAmount))
+        .replace(/\{due\}/g, formatTkEn(bd.due))
+        .replace(/\{delivery\}/g, formatDateNice(ord.deliveryDate))
+        .replace(/\{shop\}/g, state.shop.nameBn || '');
+    }
+    function isSmsTriggerEnabled(mode = 'ORDER') {
+      const cfg = { ...DEFAULT_SMS_API, ...(state.smsApi || {}) };
+      if (!cfg.enabled) return false;
+      if (mode === 'READY') return cfg.sendOnReady !== false;
+      if (mode === 'DELIVERED') return cfg.sendOnDelivered !== false;
+      return cfg.sendOnOrder !== false;
     }
     function dispatchOrderSms(ord, mode = 'ORDER', isAuto = false) {
-      if (!ord) return; const cleanPhone = toEnNum(String(ord.customerPhone || '')).replace(/\D/g, '');
+      if (!ord) return;
+      if (isAuto && !isSmsTriggerEnabled(mode)) return;
+      const cleanPhone = toEnNum(String(ord.customerPhone || '')).replace(/\D/g, '');
       if (!cleanPhone) { if (!isAuto) showToast('কাস্টমারের সঠিক মোবাইল নম্বর নেই!', 'warn'); return; }
       const bdPhone = cleanPhone.startsWith('88') ? cleanPhone : (cleanPhone.startsWith('0') ? '88' + cleanPhone : '880' + cleanPhone);
       const message = buildSmsText(ord, mode), cfg = state.smsApi || {};
@@ -610,6 +643,61 @@
         fetch(cfg.apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ api_key: cfg.apiKey, senderid: cfg.senderId || '', number: bdPhone, message }) }).catch(() => {});
         showToast('📩 অটো SMS গেটওয়েতে মেসেজ পাঠানো হয়েছে!', 'success');
       } else if (!isAuto) { window.open(`sms:${cleanPhone}?body=${encodeURIComponent(message)}`, '_blank'); showToast('📩 ফোনের SMS অ্যাপ খোলা হচ্ছে...', 'success'); }
+    }
+    function getAllUniqueSmsContacts(onlyDue = false) {
+      const map = new Map();
+      (state.customers || []).forEach((c) => {
+        if (onlyDue && Number(c.due || 0) <= 0) return;
+        const phone = toEnNum(String(c.phone || '')).replace(/\D/g, '');
+        if (phone.length >= 10 && !map.has(phone)) map.set(phone, { phone, name: c.name || '', due: Number(c.due || 0) });
+      });
+      if (!onlyDue) {
+        (state.orders || []).forEach((o) => {
+          const phone = toEnNum(String(o.customerPhone || '')).replace(/\D/g, '');
+          if (phone.length >= 10 && !map.has(phone)) map.set(phone, { phone, name: o.customerName || '', due: 0 });
+        });
+      }
+      return Array.from(map.values());
+    }
+    function updateBulkSmsCountPreview() {
+      const onlyDue = document.getElementById('bulk-sms-filter')?.value === 'DUE';
+      const contacts = getAllUniqueSmsContacts(onlyDue);
+      const el = document.getElementById('bulk-sms-count');
+      if (el) el.textContent = toBnNum(contacts.length);
+    }
+    function copyBulkSmsNumbers() {
+      const onlyDue = document.getElementById('bulk-sms-filter')?.value === 'DUE';
+      const phones = getAllUniqueSmsContacts(onlyDue).map((c) => c.phone).join(', ');
+      if (!phones) { showToast('কোনো মোবাইল নম্বর পাওয়া যায়নি!', 'warn'); return; }
+      const ta = document.createElement('textarea');
+      ta.value = phones; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); showToast(`✓ ${toBnNum(phones.split(',').length)} টি নম্বর কপি হয়েছে!`, 'success'); }
+      catch (e) { showToast('কপি করা যায়নি।', 'warn'); }
+      ta.remove();
+    }
+    function sendBulkSmsBroadcast() {
+      const onlyDue = document.getElementById('bulk-sms-filter')?.value === 'DUE';
+      const msg = (document.getElementById('bulk-sms-message')?.value || '').trim();
+      if (!msg) { showToast('দয়া করে পাঠানোর জন্য একটি মেসেজ লিখুন!', 'warn'); return; }
+      const contacts = getAllUniqueSmsContacts(onlyDue);
+      if (contacts.length === 0) { showToast('পাঠানোর মতো কোনো মোবাইল নম্বর পাওয়া যায়নি!', 'warn'); return; }
+      const cfg = state.smsApi || {};
+      const statusEl = document.getElementById('bulk-sms-status');
+      if (cfg.enabled && cfg.apiUrl && cfg.apiKey) {
+        if (statusEl) { statusEl.classList.remove('hidden'); statusEl.textContent = `⏳ ${toBnNum(contacts.length)} টি নম্বরে SMS পাঠানো হচ্ছে...`; }
+        contacts.forEach((c, idx) => {
+          const bdPhone = c.phone.startsWith('88') ? c.phone : (c.phone.startsWith('0') ? '88' + c.phone : '880' + c.phone);
+          setTimeout(() => {
+            fetch(cfg.apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ api_key: cfg.apiKey, senderid: cfg.senderId || '', number: bdPhone, message: msg.replace(/\{name\}/g, c.name || 'গ্রাহক').replace(/\{shop\}/g, state.shop.nameBn || '') }) }).catch(() => {});
+            if (statusEl && idx === contacts.length - 1) statusEl.textContent = `✓ মোট ${toBnNum(contacts.length)} টি নম্বরে এক ক্লিকে SMS গেটওয়েতে পাঠানো সম্পন্ন হয়েছে!`;
+          }, idx * 120);
+        });
+        showToast(`📢 ${toBnNum(contacts.length)} টি নম্বরে Bulk SMS পাঠানো শুরু হয়েছে!`, 'success');
+      } else {
+        const phoneStr = contacts.map((c) => c.phone).join(',');
+        window.open(`sms:${phoneStr}?body=${encodeURIComponent(msg)}`, '_blank');
+        showToast(`📩 SMS API বন্ধ থাকায় ফোনের SMS অ্যাপ খোলা হচ্ছে (${toBnNum(contacts.length)} টি নম্বর)!`, 'success');
+      }
     }
     function getRoyalBrandLogoSvg(uid = 'hdr') {
       if (state.shop?.logoImage) return `<img src="${state.shop.logoImage}" alt="Logo" class="w-full h-full object-cover rounded-full border-2 border-amber-400" />`;
@@ -2378,7 +2466,26 @@
       renderApp();
     }
     function saveWhatsAppApiSettings(e) { e.preventDefault(); state.whatsappApi = { enabled: Boolean(document.getElementById('wa-api-enabled').checked), apiUrl: document.getElementById('wa-api-url').value.trim(), instanceId: document.getElementById('wa-api-inst').value.trim(), token: document.getElementById('wa-api-token').value.trim() }; persistState(); showToast('✓ WhatsApp সেটিংস সেভ হয়েছে!', 'success'); }
-    function saveSmsApiSettings(e) { e.preventDefault(); state.smsApi = { enabled: Boolean(document.getElementById('sms-api-enabled').checked), apiUrl: document.getElementById('sms-api-url').value.trim(), apiKey: document.getElementById('sms-api-key').value.trim(), senderId: document.getElementById('sms-api-sender').value.trim() }; persistState(); showToast('✓ SMS সেটিংস সেভ হয়েছে!', 'success'); }
+    function saveSmsApiSettings(e) {
+      e.preventDefault();
+      state.smsApi = {
+        enabled: Boolean(document.getElementById('sms-api-enabled')?.checked),
+        apiUrl: (document.getElementById('sms-api-url')?.value || '').trim(),
+        apiKey: (document.getElementById('sms-api-key')?.value || '').trim(),
+        senderId: (document.getElementById('sms-api-sender')?.value || '').trim(),
+        sendOnOrder: Boolean(document.getElementById('sms-on-order')?.checked),
+        sendOnReady: Boolean(document.getElementById('sms-on-ready')?.checked),
+        sendOnDelivered: Boolean(document.getElementById('sms-on-delivered')?.checked),
+        templates: {
+          order: (document.getElementById('sms-tpl-order')?.value || '').trim() || DEFAULT_SMS_TEMPLATES.order,
+          ready: (document.getElementById('sms-tpl-ready')?.value || '').trim() || DEFAULT_SMS_TEMPLATES.ready,
+          delivered: (document.getElementById('sms-tpl-delivered')?.value || '').trim() || DEFAULT_SMS_TEMPLATES.delivered
+        }
+      };
+      persistState();
+      showToast('✓ SMS গেটওয়ে ও টেম্পলেট সেটিংস সেভ হয়েছে!', 'success');
+      renderApp();
+    }
     function downloadJsonBackup() { const b = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }), u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = `AlKarim_Backup_${new Date().toISOString().split('T')[0]}.json`; a.click(); URL.revokeObjectURL(u); }
     function restoreJsonBackup(e) { const f = e.target.files?.[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const p = JSON.parse(r.result); if (p && p.shop) { safeSetItem(STORAGE_KEY, JSON.stringify(p)); state = loadInitialState(); persistState(); showToast('রিস্টোর সম্পন্ন!', 'success'); renderApp(); } } catch (e) {} }; r.readAsText(f); }
 
@@ -2448,7 +2555,63 @@
               </form>
             </div>
           `:''}
-          ${curSub==='BACKUP'&&isMasterAdmin()?`<div class="space-y-4 text-xs"><div class="bg-white rounded-2xl p-5 border space-y-2"><h3 class="font-extrabold">📩 SMS গেটওয়ে</h3><form onsubmit="saveSmsApiSettings(event)" class="space-y-2"><label class="flex items-center gap-2 font-bold"><input id="sms-api-enabled" type="checkbox" ${smsCfg.enabled?'checked':''} /><span>সক্রিয় করুন</span></label><div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><input id="sms-api-url" type="text" value="${smsCfg.apiUrl||''}" placeholder="API URL" class="px-3 py-2 rounded border" /><input id="sms-api-key" type="password" value="${smsCfg.apiKey||''}" placeholder="API Key" class="px-3 py-2 rounded border" /><input id="sms-api-sender" type="text" value="${smsCfg.senderId||''}" placeholder="Sender ID" class="px-3 py-2 rounded border" /></div><button type="submit" class="px-4 py-2 rounded-xl bg-indigo-700 text-white font-extrabold cursor-pointer">✓ SMS সেভ</button></form></div><div class="bg-white rounded-2xl p-5 border space-y-2"><h3 class="font-extrabold">📲 WhatsApp API</h3><form onsubmit="saveWhatsAppApiSettings(event)" class="space-y-2"><label class="flex items-center gap-2 font-bold"><input id="wa-api-enabled" type="checkbox" ${waCfg.enabled?'checked':''} /><span>সক্রিয় করুন</span></label><div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><input id="wa-api-url" type="text" value="${waCfg.apiUrl||''}" placeholder="API URL" class="px-3 py-2 rounded border" /><input id="wa-api-inst" type="text" value="${waCfg.instanceId||''}" placeholder="Instance ID" class="px-3 py-2 rounded border" /><input id="wa-api-token" type="password" value="${waCfg.token||''}" placeholder="Token" class="px-3 py-2 rounded border" /></div><button type="submit" class="px-4 py-2 rounded-xl bg-green-700 text-white font-extrabold cursor-pointer">✓ WhatsApp সেভ</button></form></div><div class="bg-white rounded-2xl p-5 border flex flex-wrap gap-2"><button type="button" onclick="downloadJsonBackup()" class="px-4 py-2 rounded-xl bg-slate-900 text-amber-300 font-extrabold cursor-pointer">⬇️ ব্যাকআপ ডাউনলোড</button><label class="px-4 py-2 rounded-xl bg-emerald-50 border border-emerald-300 font-extrabold cursor-pointer">⬆️ রিস্টোর<input type="file" accept=".json" onchange="restoreJsonBackup(event)" class="hidden" /></label><button type="button" onclick="openResetAllDataModal()" class="px-4 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-300 font-extrabold cursor-pointer">🗑️ সব রিসেট</button></div></div>`:''}
+          ${curSub==='BACKUP'&&isMasterAdmin()?`<div class="space-y-4 text-xs">
+            <div class="bg-white rounded-2xl p-5 border space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
+                <h3 class="text-sm font-extrabold text-indigo-950">📩 SMS গেটওয়ে, অটো টিক ও টেম্পলেট</h3>
+                <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold ${smsCfg.enabled ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-200 text-slate-700'}">${smsCfg.enabled ? '● SMS API চালু' : '○ API বন্ধ'}</span>
+              </div>
+              <form onsubmit="saveSmsApiSettings(event)" class="space-y-3">
+                <label class="flex items-center gap-2 font-extrabold text-emerald-900 bg-emerald-50 p-2.5 rounded-xl border border-emerald-200 cursor-pointer">
+                  <input id="sms-api-enabled" type="checkbox" ${smsCfg.enabled?'checked':''} class="w-4 h-4 accent-emerald-700" />
+                  <span>অটো SMS API গেটওয়ে সক্রিয় করুন</span>
+                </label>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <input id="sms-api-url" type="text" value="${escapeHtmlAttr(smsCfg.apiUrl||'')}" placeholder="API URL" class="px-3 py-2 rounded-xl border font-bold" />
+                  <input id="sms-api-key" type="password" value="${escapeHtmlAttr(smsCfg.apiKey||'')}" placeholder="API Key" class="px-3 py-2 rounded-xl border font-bold" />
+                  <input id="sms-api-sender" type="text" value="${escapeHtmlAttr(smsCfg.senderId||'')}" placeholder="Sender ID" class="px-3 py-2 rounded-xl border font-bold" />
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 border space-y-2.5">
+                  <div class="font-extrabold text-slate-800">✅ কোন ধাপে অটো SMS যাবে টিক দিন এবং নিজের মতো মেসেজ লিখুন</div>
+                  <div class="text-[10px] font-bold text-indigo-800 bg-indigo-50 p-2 rounded-lg border border-indigo-200">শর্টকোড: <code>{name}</code> (নাম), <code>{memo}</code> (মেমো), <code>{bill}</code> (বিল), <code>{paid}</code> (জমা), <code>{due}</code> (বাকি), <code>{delivery}</code> (ডেলিভারি), <code>{shop}</code> (দোকান)</div>
+                  <div class="space-y-1 p-2.5 rounded-xl bg-white border">
+                    <label class="flex items-center gap-2 font-extrabold text-emerald-900 cursor-pointer"><input id="sms-on-order" type="checkbox" ${smsCfg.sendOnOrder!==false?'checked':''} class="w-4 h-4 accent-emerald-700" /><span>১. অর্ডার কনফার্ম হলে SMS যাবে</span></label>
+                    <textarea id="sms-tpl-order" rows="2" class="w-full px-3 py-2 rounded-lg border font-bold outline-none focus:border-emerald-600">${escapeHtmlAttr(smsCfg.templates?.order || DEFAULT_SMS_TEMPLATES.order)}</textarea>
+                  </div>
+                  <div class="space-y-1 p-2.5 rounded-xl bg-white border">
+                    <label class="flex items-center gap-2 font-extrabold text-purple-900 cursor-pointer"><input id="sms-on-ready" type="checkbox" ${smsCfg.sendOnReady!==false?'checked':''} class="w-4 h-4 accent-purple-700" /><span>২. অর্ডার কমপ্লিট / রেডি হলে SMS যাবে</span></label>
+                    <textarea id="sms-tpl-ready" rows="2" class="w-full px-3 py-2 rounded-lg border font-bold outline-none focus:border-purple-600">${escapeHtmlAttr(smsCfg.templates?.ready || DEFAULT_SMS_TEMPLATES.ready)}</textarea>
+                  </div>
+                  <div class="space-y-1 p-2.5 rounded-xl bg-white border">
+                    <label class="flex items-center gap-2 font-extrabold text-blue-900 cursor-pointer"><input id="sms-on-delivered" type="checkbox" ${smsCfg.sendOnDelivered!==false?'checked':''} class="w-4 h-4 accent-blue-700" /><span>৩. ডেলিভারি সম্পন্ন হলে SMS যাবে</span></label>
+                    <textarea id="sms-tpl-delivered" rows="2" class="w-full px-3 py-2 rounded-lg border font-bold outline-none focus:border-blue-600">${escapeHtmlAttr(smsCfg.templates?.delivered || DEFAULT_SMS_TEMPLATES.delivered)}</textarea>
+                  </div>
+                </div>
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold shadow cursor-pointer">✓ SMS গেটওয়ে ও টেম্পলেট সেভ করুন</button>
+              </form>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border border-amber-300 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
+                <div>
+                  <h3 class="text-sm font-extrabold text-amber-950">📢 সকল কাস্টমারকে এক ক্লিকে SMS (Bulk SMS)</h3>
+                  <p class="text-[11px] text-slate-600 font-bold">অ্যাপে এন্ট্রি থাকা সব মোবাইল নম্বরে একসাথে অফার, ঈদ শুভেচ্ছা বা নোটিশ পাঠান</p>
+                </div>
+                <span class="px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-950 font-extrabold">মোট নম্বর: <span id="bulk-sms-count">${toBnNum(getAllUniqueSmsContacts(false).length)}</span> টি</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <select id="bulk-sms-filter" onchange="updateBulkSmsCountPreview()" class="px-3 py-2 rounded-xl border border-amber-400 bg-amber-50/50 font-extrabold outline-none">
+                  <option value="ALL">👥 সব কাস্টমার (ইউনিক নম্বর)</option>
+                  <option value="DUE">⏳ শুধু বকেয়া (Due) থাকা কাস্টমার</option>
+                </select>
+                <button type="button" onclick="copyBulkSmsNumbers()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border font-extrabold cursor-pointer">📋 নম্বরগুলো কপি করুন</button>
+              </div>
+              <textarea id="bulk-sms-message" rows="3" placeholder="এখানে আপনার মেসেজ লিখুন... (যেমন: আসসালামু আলাইকুম {name}, {shop}-এ নতুন পাঞ্জাবীর কালেকশন এসেছে!)" class="w-full px-3 py-2 rounded-xl border-2 border-amber-400 font-bold outline-none focus:border-emerald-600"></textarea>
+              <div id="bulk-sms-status" class="hidden p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-extrabold"></div>
+              <button type="button" onclick="sendBulkSmsBroadcast()" class="w-full sm:w-auto px-6 py-2.5 rounded-xl royal-gradient text-amber-300 font-extrabold text-sm shadow cursor-pointer">📢 সব নম্বরে এক ক্লিকে SMS পাঠান</button>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border space-y-2"><h3 class="font-extrabold">📲 WhatsApp API</h3><form onsubmit="saveWhatsAppApiSettings(event)" class="space-y-2"><label class="flex items-center gap-2 font-bold"><input id="wa-api-enabled" type="checkbox" ${waCfg.enabled?'checked':''} /><span>সক্রিয় করুন</span></label><div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><input id="wa-api-url" type="text" value="${waCfg.apiUrl||''}" placeholder="API URL" class="px-3 py-2 rounded border" /><input id="wa-api-inst" type="text" value="${waCfg.instanceId||''}" placeholder="Instance ID" class="px-3 py-2 rounded border" /><input id="wa-api-token" type="password" value="${waCfg.token||''}" placeholder="Token" class="px-3 py-2 rounded border" /></div><button type="submit" class="px-4 py-2 rounded-xl bg-green-700 text-white font-extrabold cursor-pointer">✓ WhatsApp সেভ</button></form></div><div class="bg-white rounded-2xl p-5 border flex flex-wrap gap-2"><button type="button" onclick="downloadJsonBackup()" class="px-4 py-2 rounded-xl bg-slate-900 text-amber-300 font-extrabold cursor-pointer">⬇️ ব্যাকআপ ডাউনলোড</button><label class="px-4 py-2 rounded-xl bg-emerald-50 border border-emerald-300 font-extrabold cursor-pointer">⬆️ রিস্টোর<input type="file" accept=".json" onchange="restoreJsonBackup(event)" class="hidden" /></label><button type="button" onclick="openResetAllDataModal()" class="px-4 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-300 font-extrabold cursor-pointer">🗑️ সব রিসেট</button></div></div>`:''}
         </div>
       `;
     }
