@@ -132,6 +132,22 @@
     const REMEMBERED_AUTH_KEY = 'ALKARIM_ERP_REMEMBERED_AUTH_V1';
     const DEFAULT_MEMO_NOTICE = '১. অর্ডার ও ডেলিভারির সময় মাপ ও ডিজাইন ভালোভাবে যাচাই করে নেবেন।\n২. অর্ডার কনফার্মের জন্য নির্ধারিত অগ্রিম প্রদান করতে হবে।\n৩. অর্ডার গ্রহণের পর অগ্রিম টাকা ফেরতযোগ্য নয়।\n৪. নির্ধারিত ডেলিভারির তারিখে পোশাক সংগ্রহ করার অনুরোধ রইল।\n৫. কাস্টমাইজড অর্ডারে বিশেষ শর্ত প্রযোজ্য ও অনাকাঙ্ক্ষিত কারণে সময় পরিবর্তন হতে পারে।';
 
+    const DEFAULT_SMS_TEMPLATES = {
+      order: 'আসসালামু আলাইকুম {name}, {shop}-এ আপনার অর্ডার (মেমো #{memo}) কনফার্ম হয়েছে। ডেলিভারি: {delivery}, বিল: {bill}, জমা: {paid}, বাকি: {due}। ধন্যবাদ!',
+      ready: 'আসসালামু আলাইকুম {name}, আপনার অর্ডারকৃত পোশাক (মেমো #{memo}) প্রস্তুত (Ready) হয়েছে। বিল: {bill}, জমা: {paid}, বাকি: {due}। {shop} থেকে ডেলিভারি নিন। ধন্যবাদ!',
+      delivered: 'আসসালামু আলাইকুম {name}, {shop} থেকে আপনার অর্ডার (মেমো #{memo}) ডেলিভারি সম্পন্ন হয়েছে। মোট বিল: {bill}, জমা: {paid}, বাকি: {due}। আমাদের সাথে থাকার জন্য ধন্যবাদ!'
+    };
+    const DEFAULT_SMS_API = {
+      enabled: false,
+      apiUrl: '',
+      apiKey: '',
+      senderId: '',
+      sendOnOrder: true,
+      sendOnReady: true,
+      sendOnDelivered: true,
+      templates: { ...DEFAULT_SMS_TEMPLATES }
+    };
+
     const DEFAULT_MEMO_SETTINGS = {
       orderStartSerial: 5656,
       showLogo: true,
@@ -223,11 +239,6 @@
     let posFormNonce = Date.now();
     let dashPreset = 'TODAY', dashFromDate = new Date().toISOString().split('T')[0], dashToDate = new Date().toISOString().split('T')[0];
     let cuttingFilter = 'PENDING', cuttingSearch = '', customerSearch = '';
-    let expandedCuttingOrderIds = {};
-    function toggleCuttingOrderExpand(orderId) {
-      expandedCuttingOrderIds[orderId] = !expandedCuttingOrderIds[orderId];
-      renderApp();
-    }
     let activeReportCategory = 'HUB', activeReportSubTab = 'TAILOR', reportDropdownOpen = false, reportQuickPreset = 'MONTH';
     let reportFromDate = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0], reportToDate = new Date().toISOString().split('T')[0];
     let reportDeductExpFromRetail = true, prodDrillFilter = 'ALL', karigorSubTab = 'SUMMARY', workLogSearch = '', workLogStageFilter = 'ALL', workLogWorkerFilter = 'ALL';
@@ -334,7 +345,7 @@
         auth: { activeRole: remembered?.role || '', activeUserId: remembered?.userId || '', activeUserName: remembered?.userName || '', masterAdmins: [], managerAdmins: [], karigorAdmins: [], finishingAdmins: [] },
         rolePermissions: JSON.parse(JSON.stringify(DEFAULT_PERMISSIONS)),
         whatsappApi: { enabled: false, apiUrl: '', instanceId: '', token: '' },
-        smsApi: { enabled: false, apiUrl: '', apiKey: '', senderId: '' },
+        smsApi: JSON.parse(JSON.stringify(DEFAULT_SMS_API)),
         orderForm: { orderDate: today, deliveryDate: nextWeek, customerPhone: '', customerName: '', customerAddress: '', discount: 0, paidAmount: 0, paymentMethod: 'Cash' },
         garments: JSON.parse(JSON.stringify(DEFAULT_GARMENTS)),
         inventory: JSON.parse(JSON.stringify(DEFAULT_INVENTORY)),
@@ -367,7 +378,7 @@
           auth: { ...fallback.auth, ...(saved.auth || {}) },
           rolePermissions: { MANAGER: { ...DEFAULT_PERMISSIONS.MANAGER, ...(sp.MANAGER || {}) }, KARIGOR: { ...DEFAULT_PERMISSIONS.KARIGOR, ...(sp.KARIGOR || {}) }, FINISHING: { ...DEFAULT_PERMISSIONS.FINISHING, ...(sp.FINISHING || {}) } },
           whatsappApi: { ...fallback.whatsappApi, ...(saved.whatsappApi || {}) },
-          smsApi: { ...fallback.smsApi, ...(saved.smsApi || {}) },
+          smsApi: { ...DEFAULT_SMS_API, ...(saved.smsApi || {}), templates: { ...DEFAULT_SMS_TEMPLATES, ...((saved.smsApi && saved.smsApi.templates) || {}) } },
           orderForm: { ...fallback.orderForm },
           garments: Array.isArray(saved.garments) && saved.garments.length ? saved.garments : fallback.garments,
           inventory: Array.isArray(saved.inventory) && saved.inventory.length ? saved.inventory : fallback.inventory,
@@ -447,7 +458,7 @@
               }
               if (remote.rolePermissions) state.rolePermissions = { MANAGER: { ...DEFAULT_PERMISSIONS.MANAGER, ...(remote.rolePermissions.MANAGER || {}) }, KARIGOR: { ...DEFAULT_PERMISSIONS.KARIGOR, ...(remote.rolePermissions.KARIGOR || {}) }, FINISHING: { ...DEFAULT_PERMISSIONS.FINISHING, ...(remote.rolePermissions.FINISHING || {}) } };
               if (remote.whatsappApi) state.whatsappApi = { ...state.whatsappApi, ...remote.whatsappApi };
-              if (remote.smsApi) state.smsApi = { ...state.smsApi, ...remote.smsApi };
+              if (remote.smsApi) state.smsApi = { ...DEFAULT_SMS_API, ...state.smsApi, ...remote.smsApi, templates: { ...DEFAULT_SMS_TEMPLATES, ...(state.smsApi?.templates || {}), ...(remote.smsApi.templates || {}) } };
               if (Array.isArray(remote.garments) && remote.garments.length) {
                 state.garments = remote.garments;
                 state.garments.forEach((g) => { ensureDefaultDropdownsForGarment(g); });
@@ -601,13 +612,30 @@
       } else window.open(waUrl, '_blank');
     }
     function buildSmsText(ord, mode = 'ORDER') {
-      const bd = calculateFinancials([ord]).orderBreakdown[0], memoNo = toEnNum(String(ord.id || '').replace('ORD-', ''));
-      if (mode === 'READY') return `Assalamu Alaikum ${ord.customerName}, your order (Memo #${memoNo}) is READY at ${state.shop.nameBn}. Bill: ${formatTkEn(bd.netTotal)}, Paid: ${formatTkEn(ord.paidAmount)}, Due: ${formatTkEn(bd.due)}.`;
-      if (mode === 'DELIVERED') return `Assalamu Alaikum ${ord.customerName}, your order (Memo #${memoNo}) has been DELIVERED. Total: ${formatTkEn(bd.netTotal)}, Paid: ${formatTkEn(ord.paidAmount)}, Due: ${formatTkEn(bd.due)}. Thank you!`;
-      return `Assalamu Alaikum ${ord.customerName}, order (Memo #${memoNo}) received at ${state.shop.nameBn}. Delivery: ${formatDateNice(ord.deliveryDate)}. Bill: ${formatTkEn(bd.netTotal)}, Paid: ${formatTkEn(ord.paidAmount)}, Due: ${formatTkEn(bd.due)}.`;
+      const bd = calculateFinancials([ord]).orderBreakdown[0];
+      const memoNo = toEnNum(String(ord.id || '').replace('ORD-', ''));
+      const tpls = { ...DEFAULT_SMS_TEMPLATES, ...(state.smsApi?.templates || {}) };
+      const rawTpl = mode === 'READY' ? tpls.ready : mode === 'DELIVERED' ? tpls.delivered : tpls.order;
+      return String(rawTpl || '')
+        .replace(/\{name\}/g, ord.customerName || 'সম্মানিত গ্রাহক')
+        .replace(/\{memo\}/g, memoNo)
+        .replace(/\{bill\}/g, formatTkEn(bd.netTotal))
+        .replace(/\{paid\}/g, formatTkEn(ord.paidAmount))
+        .replace(/\{due\}/g, formatTkEn(bd.due))
+        .replace(/\{delivery\}/g, formatDateNice(ord.deliveryDate))
+        .replace(/\{shop\}/g, state.shop.nameBn || '');
+    }
+    function isSmsTriggerEnabled(mode = 'ORDER') {
+      const cfg = { ...DEFAULT_SMS_API, ...(state.smsApi || {}) };
+      if (!cfg.enabled) return false;
+      if (mode === 'READY') return cfg.sendOnReady !== false;
+      if (mode === 'DELIVERED') return cfg.sendOnDelivered !== false;
+      return cfg.sendOnOrder !== false;
     }
     function dispatchOrderSms(ord, mode = 'ORDER', isAuto = false) {
-      if (!ord) return; const cleanPhone = toEnNum(String(ord.customerPhone || '')).replace(/\D/g, '');
+      if (!ord) return;
+      if (isAuto && !isSmsTriggerEnabled(mode)) return;
+      const cleanPhone = toEnNum(String(ord.customerPhone || '')).replace(/\D/g, '');
       if (!cleanPhone) { if (!isAuto) showToast('কাস্টমারের সঠিক মোবাইল নম্বর নেই!', 'warn'); return; }
       const bdPhone = cleanPhone.startsWith('88') ? cleanPhone : (cleanPhone.startsWith('0') ? '88' + cleanPhone : '880' + cleanPhone);
       const message = buildSmsText(ord, mode), cfg = state.smsApi || {};
@@ -615,6 +643,61 @@
         fetch(cfg.apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ api_key: cfg.apiKey, senderid: cfg.senderId || '', number: bdPhone, message }) }).catch(() => {});
         showToast('📩 অটো SMS গেটওয়েতে মেসেজ পাঠানো হয়েছে!', 'success');
       } else if (!isAuto) { window.open(`sms:${cleanPhone}?body=${encodeURIComponent(message)}`, '_blank'); showToast('📩 ফোনের SMS অ্যাপ খোলা হচ্ছে...', 'success'); }
+    }
+    function getAllUniqueSmsContacts(onlyDue = false) {
+      const map = new Map();
+      (state.customers || []).forEach((c) => {
+        if (onlyDue && Number(c.due || 0) <= 0) return;
+        const phone = toEnNum(String(c.phone || '')).replace(/\D/g, '');
+        if (phone.length >= 10 && !map.has(phone)) map.set(phone, { phone, name: c.name || '', due: Number(c.due || 0) });
+      });
+      if (!onlyDue) {
+        (state.orders || []).forEach((o) => {
+          const phone = toEnNum(String(o.customerPhone || '')).replace(/\D/g, '');
+          if (phone.length >= 10 && !map.has(phone)) map.set(phone, { phone, name: o.customerName || '', due: 0 });
+        });
+      }
+      return Array.from(map.values());
+    }
+    function updateBulkSmsCountPreview() {
+      const onlyDue = document.getElementById('bulk-sms-filter')?.value === 'DUE';
+      const contacts = getAllUniqueSmsContacts(onlyDue);
+      const el = document.getElementById('bulk-sms-count');
+      if (el) el.textContent = toBnNum(contacts.length);
+    }
+    function copyBulkSmsNumbers() {
+      const onlyDue = document.getElementById('bulk-sms-filter')?.value === 'DUE';
+      const phones = getAllUniqueSmsContacts(onlyDue).map((c) => c.phone).join(', ');
+      if (!phones) { showToast('কোনো মোবাইল নম্বর পাওয়া যায়নি!', 'warn'); return; }
+      const ta = document.createElement('textarea');
+      ta.value = phones; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); showToast(`✓ ${toBnNum(phones.split(',').length)} টি নম্বর কপি হয়েছে!`, 'success'); }
+      catch (e) { showToast('কপি করা যায়নি।', 'warn'); }
+      ta.remove();
+    }
+    function sendBulkSmsBroadcast() {
+      const onlyDue = document.getElementById('bulk-sms-filter')?.value === 'DUE';
+      const msg = (document.getElementById('bulk-sms-message')?.value || '').trim();
+      if (!msg) { showToast('দয়া করে পাঠানোর জন্য একটি মেসেজ লিখুন!', 'warn'); return; }
+      const contacts = getAllUniqueSmsContacts(onlyDue);
+      if (contacts.length === 0) { showToast('পাঠানোর মতো কোনো মোবাইল নম্বর পাওয়া যায়নি!', 'warn'); return; }
+      const cfg = state.smsApi || {};
+      const statusEl = document.getElementById('bulk-sms-status');
+      if (cfg.enabled && cfg.apiUrl && cfg.apiKey) {
+        if (statusEl) { statusEl.classList.remove('hidden'); statusEl.textContent = `⏳ ${toBnNum(contacts.length)} টি নম্বরে SMS পাঠানো হচ্ছে...`; }
+        contacts.forEach((c, idx) => {
+          const bdPhone = c.phone.startsWith('88') ? c.phone : (c.phone.startsWith('0') ? '88' + c.phone : '880' + c.phone);
+          setTimeout(() => {
+            fetch(cfg.apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ api_key: cfg.apiKey, senderid: cfg.senderId || '', number: bdPhone, message: msg.replace(/\{name\}/g, c.name || 'গ্রাহক').replace(/\{shop\}/g, state.shop.nameBn || '') }) }).catch(() => {});
+            if (statusEl && idx === contacts.length - 1) statusEl.textContent = `✓ মোট ${toBnNum(contacts.length)} টি নম্বরে এক ক্লিকে SMS গেটওয়েতে পাঠানো সম্পন্ন হয়েছে!`;
+          }, idx * 120);
+        });
+        showToast(`📢 ${toBnNum(contacts.length)} টি নম্বরে Bulk SMS পাঠানো শুরু হয়েছে!`, 'success');
+      } else {
+        const phoneStr = contacts.map((c) => c.phone).join(',');
+        window.open(`sms:${phoneStr}?body=${encodeURIComponent(msg)}`, '_blank');
+        showToast(`📩 SMS API বন্ধ থাকায় ফোনের SMS অ্যাপ খোলা হচ্ছে (${toBnNum(contacts.length)} টি নম্বর)!`, 'success');
+      }
     }
     function getRoyalBrandLogoSvg(uid = 'hdr') {
       if (state.shop?.logoImage) return `<img src="${state.shop.logoImage}" alt="Logo" class="w-full h-full object-cover rounded-full border-2 border-amber-400" />`;
@@ -819,160 +902,26 @@
     }
 
     // ==========================================
-    // 4. CUTTING BOARD (1 MEMO = 1 CARD) & DASHBOARD
+    // 4. CUTTING BOARD & DASHBOARD
     // ==========================================
     function renderCuttingBoard() {
       const today = new Date(); today.setHours(0, 0, 0, 0);
-      const q = normalizeSearchText(cuttingSearch);
-      const memoGroups = [];
-      let totalPendingPcs = 0, totalDonePcs = 0, totalUrgentPcs = 0;
-
+      const q = normalizeSearchText(cuttingSearch), flatItems = [];
       (state.orders || []).forEach((ord) => {
         if (ord.status === 'Delivered') return;
-        const tailorItems = (ord.items || []).filter((it) => it.type === 'tailor');
-        if (tailorItems.length === 0) return;
-
-        const delivStr = String(ord.deliveryDate || '').slice(0, 10);
-        const delivDate = new Date(delivStr); delivDate.setHours(0, 0, 0, 0);
+        const delivStr = String(ord.deliveryDate || '').slice(0, 10), delivDate = new Date(delivStr); delivDate.setHours(0, 0, 0, 0);
         const daysLeft = Math.round((delivDate - today) / 86400000);
-
-        let cutPendingCount = 0, cutDoneCount = 0, totalPcs = 0;
-        tailorItems.forEach((it) => {
-          const qty = Number(it.qty || 1);
-          totalPcs += qty;
-          const isCut = Boolean(it.cuttingDone || it.sewingDoneBy || it.completeDoneBy);
-          if (isCut) { cutDoneCount += qty; totalDonePcs += qty; }
-          else { cutPendingCount += qty; totalPendingPcs += qty; if (daysLeft <= 3) totalUrgentPcs += qty; }
-        });
-
-        const allCutDone = cutPendingCount === 0;
-        const isUrgent = !allCutDone && daysLeft <= 3;
-
-        memoGroups.push({
-          ord, tailorItems, delivStr, daysLeft,
-          cutPendingCount, cutDoneCount, totalPcs,
-          allCutDone, isUrgent
-        });
+        (ord.items || []).forEach((it) => { if (it.type !== 'tailor') return; const isCut = Boolean(it.cuttingDone || it.sewingDoneBy || it.completeDoneBy); flatItems.push({ ord, it, delivStr, daysLeft, isCut, isUrgent: !isCut && daysLeft <= 3 }); });
       });
-
-      const filtered = memoGroups.filter((g) => {
-        if (cuttingFilter === 'PENDING' && g.allCutDone) return false;
-        if (cuttingFilter === 'URGENT' && !g.isUrgent) return false;
-        if (cuttingFilter === 'DONE' && !g.allCutDone) return false;
-        if (q) {
-          const hay = [g.ord.id, g.ord.customerName, g.ord.customerPhone, g.tailorItems.map((i) => i.name).join(' ')].join(' ');
-          if (!normalizeSearchText(hay).includes(q)) return false;
-        }
-        return true;
-      }).sort((a, b) => {
-        if (a.allCutDone !== b.allCutDone) return a.allCutDone ? 1 : -1;
-        return a.delivStr.localeCompare(b.delivStr);
-      });
-
+      const pendingCount = flatItems.filter((x) => !x.isCut).reduce((s, x) => s + Number(x.it.qty || 1), 0);
+      const doneCount = flatItems.filter((x) => x.isCut).reduce((s, x) => s + Number(x.it.qty || 1), 0);
+      const urgentCount = flatItems.filter((x) => x.isUrgent).reduce((s, x) => s + Number(x.it.qty || 1), 0);
+      const filtered = flatItems.filter((x) => (cuttingFilter !== 'PENDING' || !x.isCut) && (cuttingFilter !== 'URGENT' || x.isUrgent) && (cuttingFilter !== 'DONE' || x.isCut) && (!q || normalizeSearchText([x.ord.id, x.ord.customerName, x.ord.customerPhone, x.it.name].join(' ')).includes(q))).sort((a, b) => (a.isCut !== b.isCut ? (a.isCut ? 1 : -1) : a.delivStr.localeCompare(b.delivStr)));
       return `
         <div class="space-y-4">
-          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 class="text-base font-extrabold text-slate-900">✂️ কাটিং তালিকা (১ মেমো = ১ কার্ড • ডেলিভারি ডেট অনুযায়ী)</h2>
-              <p class="text-xs text-slate-500">যে মেমোর ডেলিভারি ডেট সবার আগে, সেটি সবার উপরে থাকবে। কার্ডে ক্লিক করলে ভেতরের সব পোশাক খুলবে।</p>
-            </div>
-            <div class="flex flex-wrap gap-2 text-xs">
-              <span class="px-3 py-1.5 rounded-xl bg-rose-100 text-rose-800 border border-rose-300 font-extrabold">🔴 জরুরি বাকি: ${toBnNum(totalUrgentPcs)} পিস</span>
-              <span class="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 border border-amber-300 font-extrabold">✂️ মোট কাটিং বাকি: ${toBnNum(totalPendingPcs)} পিস</span>
-              <span class="px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-900 border border-emerald-300 font-extrabold">✓ কাটিং সম্পন্ন: ${toBnNum(totalDonePcs)} পিস</span>
-            </div>
-          </div>
-
-          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div class="flex flex-wrap gap-1.5">
-              <button type="button" onclick="cuttingFilter='PENDING'; renderApp();" class="px-3.5 py-2 rounded-xl font-extrabold cursor-pointer ${cuttingFilter === 'PENDING' ? 'bg-amber-500 text-slate-950' : 'bg-slate-100 text-slate-700'}">✂️ কাটিং বাকি (${toBnNum(totalPendingPcs)})</button>
-              <button type="button" onclick="cuttingFilter='URGENT'; renderApp();" class="px-3.5 py-2 rounded-xl font-extrabold cursor-pointer ${cuttingFilter === 'URGENT' ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-800 border border-rose-200'}">🔥 লাল সতর্কতা (${toBnNum(totalUrgentPcs)})</button>
-              <button type="button" onclick="cuttingFilter='DONE'; renderApp();" class="px-3.5 py-2 rounded-xl font-extrabold cursor-pointer ${cuttingFilter === 'DONE' ? 'bg-emerald-800 text-amber-300' : 'bg-slate-100 text-slate-700'}">✓ কাটিং ডান (${toBnNum(totalDonePcs)})</button>
-              <button type="button" onclick="cuttingFilter='ALL'; renderApp();" class="px-3.5 py-2 rounded-xl font-extrabold cursor-pointer ${cuttingFilter === 'ALL' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}">সব মেমো</button>
-            </div>
-            <input id="cutting-search-inp" type="text" value="${escapeHtmlAttr(cuttingSearch)}" oninput="cuttingSearch=this.value; renderApp();" placeholder="মেমো, নাম বা পোশাক..." class="px-3 py-2 rounded-xl border border-slate-300 font-bold outline-none focus:border-emerald-600" />
-          </div>
-
-          <div class="space-y-3">
-            ${filtered.length === 0 ? `<div class="bg-white rounded-2xl p-10 text-center text-xs text-slate-400 font-bold border border-slate-200">এই তালিকায় কোনো কাটিং মেমো নেই।</div>` : filtered.map((g, idx) => {
-              const isExpanded = Boolean(expandedCuttingOrderIds[g.ord.id]);
-              const memoNo = String(g.ord.id || '').replace('ORD-', '');
-              return `
-                <div class="${g.isUrgent ? 'bg-rose-50/70 border-rose-400 border-2' : g.allCutDone ? 'bg-emerald-50/40 border-emerald-300 border' : 'bg-white border-slate-200 border'} rounded-2xl overflow-hidden shadow-2xs text-xs">
-                  <div class="p-3.5 flex flex-wrap items-center justify-between gap-3 cursor-pointer hover:bg-black/[0.02]" onclick="toggleCuttingOrderExpand('${g.ord.id}')">
-                    <div class="flex items-start gap-3 min-w-0 flex-1">
-                      <div class="w-8 h-8 rounded-xl ${g.isUrgent ? 'bg-rose-600 text-white' : g.allCutDone ? 'bg-emerald-700 text-white' : 'bg-slate-900 text-amber-300'} flex items-center justify-center font-extrabold shrink-0">${toBnNum(idx + 1)}</div>
-                      <div class="min-w-0 space-y-0.5">
-                        <div class="flex flex-wrap items-center gap-1.5">
-                          <span class="px-2 py-0.5 rounded bg-slate-900 text-amber-300 font-extrabold text-[11px]">#${memoNo}</span>
-                          <span class="font-extrabold text-sm text-slate-900">${g.ord.customerName}</span>
-                          <span class="text-slate-600 font-bold">(${g.ord.customerPhone})</span>
-                          <span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-800 text-[10px] font-extrabold">${toBnNum(g.totalPcs)} পিস (${toBnNum(g.tailorItems.length)} আইটেম)</span>
-                          ${g.isUrgent ? `<span class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold animate-pulse">🔴 জরুরি (${g.daysLeft <= 0 ? 'আজই!' : toBnNum(g.daysLeft) + ' দিন বাকি'})</span>` : ''}
-                          ${g.allCutDone ? `<span class="px-2 py-0.5 rounded-full bg-emerald-700 text-white text-[10px] font-extrabold">✓ সব কাটিং সম্পন্ন</span>` : ''}
-                        </div>
-                        <div class="font-bold text-slate-700">
-                          ডেলিভারি: <span class="${g.isUrgent ? 'text-rose-700 font-extrabold' : 'text-emerald-800 font-extrabold'}">${formatDateNice(g.ord.deliveryDate)}</span>
-                          • ${g.tailorItems.map((t) => `${t.name} (x${toBnNum(t.qty)})`).join(', ')}
-                        </div>
-                      </div>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">
-                      <button type="button" onclick="toggleCuttingOrderExpand('${g.ord.id}')" class="px-3 py-2 rounded-xl ${isExpanded ? 'bg-emerald-800 text-amber-300' : 'bg-slate-100 hover:bg-slate-200 text-slate-900'} font-extrabold cursor-pointer">
-                        ${isExpanded ? '▴ বন্ধ করুন' : `▾ সব পোশাক দেখুন (${toBnNum(g.tailorItems.length)})`}
-                      </button>
-                      <button type="button" onclick="openOrderMeasurementsViewModal('${g.ord.id}')" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-900 border border-slate-300 font-extrabold cursor-pointer">📏 মাপ</button>
-                      <button type="button" onclick="printOrderMemo('${g.ord.id}', true)" class="px-3 py-2 rounded-xl bg-slate-900 text-amber-300 font-extrabold cursor-pointer">🖨️ কারিগর কপি</button>
-                      ${!g.allCutDone && hasPerm('cuttingDone') ? `<button type="button" onclick="markOrderCuttingDone('${g.ord.id}')" class="px-3.5 py-2 rounded-xl ${g.isUrgent ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-amber-500 hover:bg-amber-600 text-slate-950'} font-extrabold cursor-pointer">✂️ সব কাটিং ডান</button>` : ''}
-                    </div>
-                  </div>
-
-                  ${isExpanded ? `
-                    <div class="px-3.5 pb-3.5 pt-2 border-t border-slate-200/80 bg-white/80 space-y-2">
-                      ${g.tailorItems.map((it, iIdx) => {
-                        const isCut = Boolean(it.cuttingDone || it.sewingDoneBy || it.completeDoneBy);
-                        const isSewn = Boolean(it.sewingDoneBy || it.completeDoneBy);
-                        const isCompleted = Boolean(it.completeDoneBy);
-
-                        let stepActionHtml = '';
-                        if (!isCut) {
-                          stepActionHtml = hasPerm('cuttingDone')
-                            ? `<button type="button" onclick="markSingleItemCuttingDone('${g.ord.id}', '${it.uid}', false)" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold cursor-pointer">✂️ কাটিং ডান</button>`
-                            : `<span class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-800 font-extrabold">কাটিং বাকি</span>`;
-                        } else if (!isSewn) {
-                          stepActionHtml = hasPerm('sewingDone')
-                            ? `<button type="button" onclick="openSelfServiceDoneModal('${g.ord.id}', '${it.uid}', 'SEWING')" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold cursor-pointer">🪡 সুইং ডান</button>`
-                            : `<span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 font-extrabold">সেলাই বাকি</span>`;
-                        } else if (!isCompleted) {
-                          stepActionHtml = hasPerm('completeDone')
-                            ? `<button type="button" onclick="openSelfServiceDoneModal('${g.ord.id}', '${it.uid}', 'COMPLETE')" class="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-extrabold cursor-pointer">✨ কমপ্লিট ডান</button>`
-                            : `<span class="px-2.5 py-1 rounded-lg bg-blue-100 text-blue-900 font-extrabold">ফিনিশিং বাকি</span>`;
-                        } else {
-                          stepActionHtml = `<span class="px-3 py-1.5 rounded-xl bg-emerald-700 text-white font-extrabold">✓ প্রস্তুত (Ready)</span>`;
-                        }
-
-                        return `
-                          <div class="p-3 rounded-xl border ${isCompleted ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-slate-200'} flex flex-wrap items-center justify-between gap-2">
-                            <div class="space-y-0.5 min-w-0">
-                              <div class="flex flex-wrap items-center gap-1.5">
-                                <span class="px-2 py-0.5 rounded bg-slate-800 text-amber-300 font-extrabold text-[10px]">${toBnNum(iIdx + 1)}</span>
-                                <span class="font-extrabold text-slate-900">${it.name} (x${toBnNum(it.qty)} পিস)</span>
-                                ${it.sewingDoneBy ? `<span class="text-[10px] font-bold text-blue-800">• সুইং: ${it.sewingDoneBy}</span>` : ''}
-                                ${it.completeDoneBy ? `<span class="text-[10px] font-bold text-purple-800">• কমপ্লিট: ${it.completeDoneBy}</span>` : ''}
-                              </div>
-                              ${it.linkedFabric ? `<div class="text-[11px] font-bold text-slate-600">🧵 কাপড়: ${it.linkedFabric}</div>` : ''}
-                              ${it.tagNote ? `<div class="inline-block px-2 py-0.5 rounded bg-amber-100 border border-amber-300 text-amber-950 font-extrabold text-[10px]">🏷️ ${it.tagNote}</div>` : ''}
-                            </div>
-                            <div class="flex items-center gap-1.5 shrink-0">${stepActionHtml}</div>
-                          </div>
-                        `;
-                      }).join('')}
-                    </div>
-                  ` : ''}
-                </div>
-              `;
-            }).join('')}
-          </div>
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-2"><div><h2 class="text-base font-extrabold text-slate-900">✂️ কাটিং তালিকা (ডেলিভারি ডেট অনুযায়ী অটো-সিরিয়াল)</h2><p class="text-xs text-slate-500">যে অর্ডারের ডেলিভারি ডেট সবার আগে, সেটি সবার উপরে দেখাবে</p></div><div class="flex flex-wrap gap-2 text-xs"><span class="px-3 py-1.5 rounded-xl bg-rose-100 text-rose-800 border border-rose-300 font-extrabold">🔴 জরুরি বাকি: ${toBnNum(urgentCount)} পিস</span><span class="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 border border-amber-300 font-extrabold">✂️ মোট কাটিং বাকি: ${toBnNum(pendingCount)} পিস</span><span class="px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-900 border border-emerald-300 font-extrabold">✓ কাটিং সম্পন্ন: ${toBnNum(doneCount)} পিস</span></div></div>
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-2 text-xs"><div class="flex flex-wrap gap-1.5"><button type="button" onclick="cuttingFilter='PENDING'; renderApp();" class="px-3.5 py-2 rounded-xl font-extrabold cursor-pointer ${cuttingFilter === 'PENDING' ? 'bg-amber-500 text-slate-950' : 'bg-slate-100 text-slate-700'}">✂️ কাটিং বাকি (${toBnNum(pendingCount)})</button><button type="button" onclick="cuttingFilter='URGENT'; renderApp();" class="px-3.5 py-2 rounded-xl font-extrabold cursor-pointer ${cuttingFilter === 'URGENT' ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-800 border border-rose-200'}">🔥 লাল সতর্কতা (${toBnNum(urgentCount)})</button><button type="button" onclick="cuttingFilter='DONE'; renderApp();" class="px-3.5 py-2 rounded-xl font-extrabold cursor-pointer ${cuttingFilter === 'DONE' ? 'bg-emerald-800 text-amber-300' : 'bg-slate-100 text-slate-700'}">✓ কাটিং ডান (${toBnNum(doneCount)})</button><button type="button" onclick="cuttingFilter='ALL'; renderApp();" class="px-3.5 py-2 rounded-xl font-extrabold cursor-pointer ${cuttingFilter === 'ALL' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}">সব কাজ</button></div><input id="cutting-search-inp" type="text" value="${escapeHtmlAttr(cuttingSearch)}" oninput="cuttingSearch=this.value; renderApp();" placeholder="মেমো, নাম বা পোশাক..." class="px-3 py-2 rounded-xl border border-slate-300 font-bold outline-none focus:border-emerald-600" /></div>
+          <div class="space-y-2.5">${filtered.length === 0 ? `<div class="bg-white rounded-2xl p-10 text-center text-xs text-slate-400 font-bold border border-slate-200">এই তালিকায় কোনো কাটিং কাজ নেই।</div>` : filtered.map((x, idx) => `<div class="${x.isUrgent ? 'bg-rose-50 border-rose-400 border-2' : x.isCut ? 'bg-emerald-50/40 border-emerald-200 border' : 'bg-white border-slate-200 border'} rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs shadow-2xs"><div class="flex items-start gap-3 min-w-0"><div class="w-8 h-8 rounded-xl ${x.isUrgent ? 'bg-rose-600 text-white' : x.isCut ? 'bg-emerald-700 text-white' : 'bg-slate-900 text-amber-300'} flex items-center justify-center font-extrabold shrink-0">${toBnNum(idx + 1)}</div><div class="min-w-0 space-y-0.5"><div class="flex flex-wrap items-center gap-1.5"><span class="font-extrabold text-sm text-slate-900">${x.it.name} (x${toBnNum(x.it.qty)} পিস)</span><span class="px-2 py-0.5 rounded bg-slate-800 text-amber-300 text-[10px] font-extrabold">#${String(x.ord.id || '').replace('ORD-', '')}</span>${x.isUrgent ? `<span class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold animate-pulse">🔴 কাটিং বাকি (${x.daysLeft <= 0 ? 'আজই!' : toBnNum(x.daysLeft) + ' দিন বাকি'})</span>` : ''}${x.isCut ? `<span class="px-2 py-0.5 rounded-full bg-emerald-700 text-white text-[10px] font-extrabold">✓ কাটিং সম্পন্ন</span>` : ''}</div><div class="font-bold text-slate-700">কাস্টমার: ${x.ord.customerName} (${x.ord.customerPhone}) • <span class="${x.isUrgent ? 'text-rose-700 font-extrabold' : 'text-emerald-800 font-extrabold'}">ডেলিভারি: ${formatDateNice(x.ord.deliveryDate)}</span></div>${x.it.linkedFabric ? `<div class="text-[11px] font-bold text-slate-600">🧵 কাপড়: ${x.it.linkedFabric}</div>` : ''}${x.it.tagNote ? `<div class="inline-block px-2 py-0.5 rounded bg-amber-100 border border-amber-300 text-amber-950 font-extrabold text-[10px]">🏷️ ${x.it.tagNote}</div>` : ''}</div></div><div class="flex flex-wrap items-center gap-1.5 shrink-0"><button type="button" onclick="openOrderMeasurementsViewModal('${x.ord.id}')" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-900 border border-slate-300 font-extrabold cursor-pointer">📏 মাপ দেখুন</button><button type="button" onclick="printOrderMemo('${x.ord.id}')" class="px-3 py-2 rounded-xl bg-slate-900 text-amber-300 font-extrabold cursor-pointer">🖨️ মেমো</button>${!x.isCut && hasPerm('cuttingDone') ? `<button type="button" onclick="markSingleItemCuttingDone('${x.ord.id}', '${x.it.uid}', false)" class="px-4 py-2 rounded-xl ${x.isUrgent ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-amber-500 hover:bg-amber-600 text-slate-950'} font-extrabold cursor-pointer">✂️ কাটিং ডান</button>` : ''}${x.isCut && !x.it.sewingDoneBy && hasPerm('sewingDone') ? `<button type="button" onclick="openSelfServiceDoneModal('${x.ord.id}', '${x.it.uid}', 'SEWING')" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold cursor-pointer">🪡 সুইং ডান</button>` : ''}${x.it.sewingDoneBy && !x.it.completeDoneBy && hasPerm('completeDone') ? `<button type="button" onclick="openSelfServiceDoneModal('${x.ord.id}', '${x.it.uid}', 'COMPLETE')" class="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-extrabold cursor-pointer">✨ কমপ্লিট ডান</button>` : ''}</div></div>`).join('')}</div>
         </div>
       `;
     }
@@ -1630,11 +1579,7 @@
     function renderOrdersList() {
       if (!hasPerm('viewOrders')) return `<div class="p-6 rounded-2xl bg-rose-50 text-rose-800 text-xs font-extrabold text-center">⛔ আপনার অর্ডার তালিকা দেখার অনুমতি নেই।</div>`;
       const q = normalizeSearchText(state.orderSearch || ''), sf = state.orderStatusFilter || 'ALL';
-      const filtered = (state.orders || []).filter((o) => (sf === 'ALL' || o.status === sf) && (!q || normalizeSearchText([o.id, o.customerName, o.customerPhone, (o.items || []).map((x) => x.name).join(' ')].join(' ')).includes(q))).sort((a, b) => {
-        const na = parseInt(toEnNum(String(a.id || '').replace(/\D/g, '')), 10) || 0;
-        const nb = parseInt(toEnNum(String(b.id || '').replace(/\D/g, '')), 10) || 0;
-        return nb - na;
-      });
+      const filtered = sortOrdersByUrgency((state.orders || []).filter((o) => (sf === 'ALL' || o.status === sf) && (!q || normalizeSearchText([o.id, o.customerName, o.customerPhone, (o.items || []).map((x) => x.name).join(' ')].join(' ')).includes(q))));
       const delCount = Array.isArray(state.deletedOrders) ? state.deletedOrders.length : 0;
       return `<div class="space-y-4"><div class="bg-white rounded-2xl p-4 border shadow-2xs flex flex-wrap justify-between gap-2 text-xs"><div class="flex flex-wrap gap-1.5">${[['ALL','সব অর্ডার'],['Cutting','✂️ কাটিং'],['Sewing','🪡 সেলাই'],['Ready','✨ Ready'],['Delivered','📦 ডেলিভারি']].map(([k,l])=>`<button type="button" onclick="state.orderStatusFilter='${k}'; renderApp();" class="px-3 py-1.5 rounded-xl font-extrabold cursor-pointer ${sf===k?'bg-emerald-800 text-amber-300':'bg-slate-100 text-slate-700'}">${l}</button>`).join('')}${isMasterAdmin()?`<button type="button" onclick="openRecycleBinModal()" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 font-extrabold cursor-pointer">🗑️ রিসাইকেল বিন (${toBnNum(delCount)})</button>`:''}</div><input id="order-search-inp" type="text" value="${escapeHtmlAttr(state.orderSearch||'')}" oninput="state.orderSearch=this.value; renderApp();" placeholder="মেমো, নাম বা মোবাইল..." class="px-3 py-2 rounded-xl border font-bold" /></div><div class="space-y-2.5">${filtered.length===0?`<div class="bg-white rounded-2xl p-10 text-center text-xs text-slate-400 border">কোনো অর্ডার পাওয়া যায়নি।</div>`:filtered.map((o)=>{ const bd=calculateFinancials([o]).orderBreakdown[0], urg=getDeliveryUrgencyInfo(o), ti=(o.items||[]).filter((it)=>it.type==='tailor'), acd=ti.length>0&&ti.every((it)=>it.cuttingDone||it.sewingDoneBy||it.completeDoneBy), mode=o.status==='Ready'?'READY':o.status==='Delivered'?'DELIVERED':'ORDER'; return `<div class="bg-white rounded-2xl p-4 border shadow-2xs space-y-2.5 text-xs"><div class="flex flex-wrap justify-between gap-2"><div><div class="flex flex-wrap items-center gap-1.5"><span class="px-2 py-0.5 rounded bg-slate-900 text-amber-300 font-extrabold">#${String(o.id||'').replace('ORD-','')}</span><span class="font-extrabold text-sm">${o.customerName}</span><span class="text-slate-600 font-bold">(${o.customerPhone})</span>${urg.badgeHtml}<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-900">${o.status}</span></div><div class="text-[11px] font-bold text-slate-600 mt-1">ডেলিভারি: <span class="text-emerald-800">${formatDateNice(o.deliveryDate)}</span> • ${(o.items||[]).map((i)=>`${i.name} (x${toBnNum(i.qty)})`).join(', ')}</div></div><div class="text-right font-extrabold"><div>মোট: ${formatTk(bd.netTotal)}</div><div class="text-emerald-700">জমা: ${formatTk(o.paidAmount)}</div><div class="${bd.due>0?'text-rose-600':'text-emerald-700'}">বাকি: ${formatTk(bd.due)}</div></div></div><div class="flex flex-wrap justify-between gap-2 pt-2 border-t"><div class="flex flex-wrap gap-1.5"><button type="button" onclick="openOrderMeasurementsViewModal('${o.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 font-extrabold cursor-pointer">📏 মাপ</button><button type="button" onclick="printOrderMemo('${o.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-amber-300 font-extrabold cursor-pointer">🖨️ মেমো</button><button type="button" onclick="dispatchAutomatedWhatsApp(state.orders.find(x=>x.id==='${o.id}'),'${mode}')" class="px-2.5 py-1.5 rounded-lg bg-green-600 text-white font-extrabold cursor-pointer">📲 WhatsApp</button><button type="button" onclick="dispatchOrderSms(state.orders.find(x=>x.id==='${o.id}'),'${mode}',false)" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white font-extrabold cursor-pointer">📩 SMS</button>${hasPerm('newOrder')?`<button type="button" onclick="editExistingOrder('${o.id}')" class="px-2.5 py-1.5 rounded-lg bg-blue-50 text-blue-800 border border-blue-200 font-extrabold cursor-pointer">✏️ এডিট</button>`:''}${isMasterAdmin()?`<button type="button" onclick="openDeleteOrderModal('${o.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 font-extrabold cursor-pointer">🗑️ ডিলিট</button>`:''}</div><div class="flex gap-1.5">${ti.length>0&&!acd&&hasPerm('cuttingDone')?`<button type="button" onclick="markOrderCuttingDone('${o.id}')" class="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-extrabold cursor-pointer">✂️ কাটিং ডান</button>`:''}${o.status!=='Delivered'&&hasPerm('delivery')?`<button type="button" onclick="openDeliveryCheckoutModal('${o.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-extrabold cursor-pointer">📦 ডেলিভারি দিন</button>`:''}</div></div></div>`; }).join('')}</div></div>`;
     }
@@ -2521,7 +2466,26 @@
       renderApp();
     }
     function saveWhatsAppApiSettings(e) { e.preventDefault(); state.whatsappApi = { enabled: Boolean(document.getElementById('wa-api-enabled').checked), apiUrl: document.getElementById('wa-api-url').value.trim(), instanceId: document.getElementById('wa-api-inst').value.trim(), token: document.getElementById('wa-api-token').value.trim() }; persistState(); showToast('✓ WhatsApp সেটিংস সেভ হয়েছে!', 'success'); }
-    function saveSmsApiSettings(e) { e.preventDefault(); state.smsApi = { enabled: Boolean(document.getElementById('sms-api-enabled').checked), apiUrl: document.getElementById('sms-api-url').value.trim(), apiKey: document.getElementById('sms-api-key').value.trim(), senderId: document.getElementById('sms-api-sender').value.trim() }; persistState(); showToast('✓ SMS সেটিংস সেভ হয়েছে!', 'success'); }
+    function saveSmsApiSettings(e) {
+      e.preventDefault();
+      state.smsApi = {
+        enabled: Boolean(document.getElementById('sms-api-enabled')?.checked),
+        apiUrl: (document.getElementById('sms-api-url')?.value || '').trim(),
+        apiKey: (document.getElementById('sms-api-key')?.value || '').trim(),
+        senderId: (document.getElementById('sms-api-sender')?.value || '').trim(),
+        sendOnOrder: Boolean(document.getElementById('sms-on-order')?.checked),
+        sendOnReady: Boolean(document.getElementById('sms-on-ready')?.checked),
+        sendOnDelivered: Boolean(document.getElementById('sms-on-delivered')?.checked),
+        templates: {
+          order: (document.getElementById('sms-tpl-order')?.value || '').trim() || DEFAULT_SMS_TEMPLATES.order,
+          ready: (document.getElementById('sms-tpl-ready')?.value || '').trim() || DEFAULT_SMS_TEMPLATES.ready,
+          delivered: (document.getElementById('sms-tpl-delivered')?.value || '').trim() || DEFAULT_SMS_TEMPLATES.delivered
+        }
+      };
+      persistState();
+      showToast('✓ SMS গেটওয়ে ও টেম্পলেট সেটিংস সেভ হয়েছে!', 'success');
+      renderApp();
+    }
     function downloadJsonBackup() { const b = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }), u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = `AlKarim_Backup_${new Date().toISOString().split('T')[0]}.json`; a.click(); URL.revokeObjectURL(u); }
     function restoreJsonBackup(e) { const f = e.target.files?.[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const p = JSON.parse(r.result); if (p && p.shop) { safeSetItem(STORAGE_KEY, JSON.stringify(p)); state = loadInitialState(); persistState(); showToast('রিস্টোর সম্পন্ন!', 'success'); renderApp(); } } catch (e) {} }; r.readAsText(f); }
 
@@ -2591,7 +2555,63 @@
               </form>
             </div>
           `:''}
-          ${curSub==='BACKUP'&&isMasterAdmin()?`<div class="space-y-4 text-xs"><div class="bg-white rounded-2xl p-5 border space-y-2"><h3 class="font-extrabold">📩 SMS গেটওয়ে</h3><form onsubmit="saveSmsApiSettings(event)" class="space-y-2"><label class="flex items-center gap-2 font-bold"><input id="sms-api-enabled" type="checkbox" ${smsCfg.enabled?'checked':''} /><span>সক্রিয় করুন</span></label><div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><input id="sms-api-url" type="text" value="${smsCfg.apiUrl||''}" placeholder="API URL" class="px-3 py-2 rounded border" /><input id="sms-api-key" type="password" value="${smsCfg.apiKey||''}" placeholder="API Key" class="px-3 py-2 rounded border" /><input id="sms-api-sender" type="text" value="${smsCfg.senderId||''}" placeholder="Sender ID" class="px-3 py-2 rounded border" /></div><button type="submit" class="px-4 py-2 rounded-xl bg-indigo-700 text-white font-extrabold cursor-pointer">✓ SMS সেভ</button></form></div><div class="bg-white rounded-2xl p-5 border space-y-2"><h3 class="font-extrabold">📲 WhatsApp API</h3><form onsubmit="saveWhatsAppApiSettings(event)" class="space-y-2"><label class="flex items-center gap-2 font-bold"><input id="wa-api-enabled" type="checkbox" ${waCfg.enabled?'checked':''} /><span>সক্রিয় করুন</span></label><div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><input id="wa-api-url" type="text" value="${waCfg.apiUrl||''}" placeholder="API URL" class="px-3 py-2 rounded border" /><input id="wa-api-inst" type="text" value="${waCfg.instanceId||''}" placeholder="Instance ID" class="px-3 py-2 rounded border" /><input id="wa-api-token" type="password" value="${waCfg.token||''}" placeholder="Token" class="px-3 py-2 rounded border" /></div><button type="submit" class="px-4 py-2 rounded-xl bg-green-700 text-white font-extrabold cursor-pointer">✓ WhatsApp সেভ</button></form></div><div class="bg-white rounded-2xl p-5 border flex flex-wrap gap-2"><button type="button" onclick="downloadJsonBackup()" class="px-4 py-2 rounded-xl bg-slate-900 text-amber-300 font-extrabold cursor-pointer">⬇️ ব্যাকআপ ডাউনলোড</button><label class="px-4 py-2 rounded-xl bg-emerald-50 border border-emerald-300 font-extrabold cursor-pointer">⬆️ রিস্টোর<input type="file" accept=".json" onchange="restoreJsonBackup(event)" class="hidden" /></label><button type="button" onclick="openResetAllDataModal()" class="px-4 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-300 font-extrabold cursor-pointer">🗑️ সব রিসেট</button></div></div>`:''}
+          ${curSub==='BACKUP'&&isMasterAdmin()?`<div class="space-y-4 text-xs">
+            <div class="bg-white rounded-2xl p-5 border space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
+                <h3 class="text-sm font-extrabold text-indigo-950">📩 SMS গেটওয়ে, অটো টিক ও টেম্পলেট</h3>
+                <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold ${smsCfg.enabled ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-200 text-slate-700'}">${smsCfg.enabled ? '● SMS API চালু' : '○ API বন্ধ'}</span>
+              </div>
+              <form onsubmit="saveSmsApiSettings(event)" class="space-y-3">
+                <label class="flex items-center gap-2 font-extrabold text-emerald-900 bg-emerald-50 p-2.5 rounded-xl border border-emerald-200 cursor-pointer">
+                  <input id="sms-api-enabled" type="checkbox" ${smsCfg.enabled?'checked':''} class="w-4 h-4 accent-emerald-700" />
+                  <span>অটো SMS API গেটওয়ে সক্রিয় করুন</span>
+                </label>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <input id="sms-api-url" type="text" value="${escapeHtmlAttr(smsCfg.apiUrl||'')}" placeholder="API URL" class="px-3 py-2 rounded-xl border font-bold" />
+                  <input id="sms-api-key" type="password" value="${escapeHtmlAttr(smsCfg.apiKey||'')}" placeholder="API Key" class="px-3 py-2 rounded-xl border font-bold" />
+                  <input id="sms-api-sender" type="text" value="${escapeHtmlAttr(smsCfg.senderId||'')}" placeholder="Sender ID" class="px-3 py-2 rounded-xl border font-bold" />
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 border space-y-2.5">
+                  <div class="font-extrabold text-slate-800">✅ কোন ধাপে অটো SMS যাবে টিক দিন এবং নিজের মতো মেসেজ লিখুন</div>
+                  <div class="text-[10px] font-bold text-indigo-800 bg-indigo-50 p-2 rounded-lg border border-indigo-200">শর্টকোড: <code>{name}</code> (নাম), <code>{memo}</code> (মেমো), <code>{bill}</code> (বিল), <code>{paid}</code> (জমা), <code>{due}</code> (বাকি), <code>{delivery}</code> (ডেলিভারি), <code>{shop}</code> (দোকান)</div>
+                  <div class="space-y-1 p-2.5 rounded-xl bg-white border">
+                    <label class="flex items-center gap-2 font-extrabold text-emerald-900 cursor-pointer"><input id="sms-on-order" type="checkbox" ${smsCfg.sendOnOrder!==false?'checked':''} class="w-4 h-4 accent-emerald-700" /><span>১. অর্ডার কনফার্ম হলে SMS যাবে</span></label>
+                    <textarea id="sms-tpl-order" rows="2" class="w-full px-3 py-2 rounded-lg border font-bold outline-none focus:border-emerald-600">${escapeHtmlAttr(smsCfg.templates?.order || DEFAULT_SMS_TEMPLATES.order)}</textarea>
+                  </div>
+                  <div class="space-y-1 p-2.5 rounded-xl bg-white border">
+                    <label class="flex items-center gap-2 font-extrabold text-purple-900 cursor-pointer"><input id="sms-on-ready" type="checkbox" ${smsCfg.sendOnReady!==false?'checked':''} class="w-4 h-4 accent-purple-700" /><span>২. অর্ডার কমপ্লিট / রেডি হলে SMS যাবে</span></label>
+                    <textarea id="sms-tpl-ready" rows="2" class="w-full px-3 py-2 rounded-lg border font-bold outline-none focus:border-purple-600">${escapeHtmlAttr(smsCfg.templates?.ready || DEFAULT_SMS_TEMPLATES.ready)}</textarea>
+                  </div>
+                  <div class="space-y-1 p-2.5 rounded-xl bg-white border">
+                    <label class="flex items-center gap-2 font-extrabold text-blue-900 cursor-pointer"><input id="sms-on-delivered" type="checkbox" ${smsCfg.sendOnDelivered!==false?'checked':''} class="w-4 h-4 accent-blue-700" /><span>৩. ডেলিভারি সম্পন্ন হলে SMS যাবে</span></label>
+                    <textarea id="sms-tpl-delivered" rows="2" class="w-full px-3 py-2 rounded-lg border font-bold outline-none focus:border-blue-600">${escapeHtmlAttr(smsCfg.templates?.delivered || DEFAULT_SMS_TEMPLATES.delivered)}</textarea>
+                  </div>
+                </div>
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold shadow cursor-pointer">✓ SMS গেটওয়ে ও টেম্পলেট সেভ করুন</button>
+              </form>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border border-amber-300 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
+                <div>
+                  <h3 class="text-sm font-extrabold text-amber-950">📢 সকল কাস্টমারকে এক ক্লিকে SMS (Bulk SMS)</h3>
+                  <p class="text-[11px] text-slate-600 font-bold">অ্যাপে এন্ট্রি থাকা সব মোবাইল নম্বরে একসাথে অফার, ঈদ শুভেচ্ছা বা নোটিশ পাঠান</p>
+                </div>
+                <span class="px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-950 font-extrabold">মোট নম্বর: <span id="bulk-sms-count">${toBnNum(getAllUniqueSmsContacts(false).length)}</span> টি</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <select id="bulk-sms-filter" onchange="updateBulkSmsCountPreview()" class="px-3 py-2 rounded-xl border border-amber-400 bg-amber-50/50 font-extrabold outline-none">
+                  <option value="ALL">👥 সব কাস্টমার (ইউনিক নম্বর)</option>
+                  <option value="DUE">⏳ শুধু বকেয়া (Due) থাকা কাস্টমার</option>
+                </select>
+                <button type="button" onclick="copyBulkSmsNumbers()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border font-extrabold cursor-pointer">📋 নম্বরগুলো কপি করুন</button>
+              </div>
+              <textarea id="bulk-sms-message" rows="3" placeholder="এখানে আপনার মেসেজ লিখুন... (যেমন: আসসালামু আলাইকুম {name}, {shop}-এ নতুন পাঞ্জাবীর কালেকশন এসেছে!)" class="w-full px-3 py-2 rounded-xl border-2 border-amber-400 font-bold outline-none focus:border-emerald-600"></textarea>
+              <div id="bulk-sms-status" class="hidden p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-extrabold"></div>
+              <button type="button" onclick="sendBulkSmsBroadcast()" class="w-full sm:w-auto px-6 py-2.5 rounded-xl royal-gradient text-amber-300 font-extrabold text-sm shadow cursor-pointer">📢 সব নম্বরে এক ক্লিকে SMS পাঠান</button>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border space-y-2"><h3 class="font-extrabold">📲 WhatsApp API</h3><form onsubmit="saveWhatsAppApiSettings(event)" class="space-y-2"><label class="flex items-center gap-2 font-bold"><input id="wa-api-enabled" type="checkbox" ${waCfg.enabled?'checked':''} /><span>সক্রিয় করুন</span></label><div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><input id="wa-api-url" type="text" value="${waCfg.apiUrl||''}" placeholder="API URL" class="px-3 py-2 rounded border" /><input id="wa-api-inst" type="text" value="${waCfg.instanceId||''}" placeholder="Instance ID" class="px-3 py-2 rounded border" /><input id="wa-api-token" type="password" value="${waCfg.token||''}" placeholder="Token" class="px-3 py-2 rounded border" /></div><button type="submit" class="px-4 py-2 rounded-xl bg-green-700 text-white font-extrabold cursor-pointer">✓ WhatsApp সেভ</button></form></div><div class="bg-white rounded-2xl p-5 border flex flex-wrap gap-2"><button type="button" onclick="downloadJsonBackup()" class="px-4 py-2 rounded-xl bg-slate-900 text-amber-300 font-extrabold cursor-pointer">⬇️ ব্যাকআপ ডাউনলোড</button><label class="px-4 py-2 rounded-xl bg-emerald-50 border border-emerald-300 font-extrabold cursor-pointer">⬆️ রিস্টোর<input type="file" accept=".json" onchange="restoreJsonBackup(event)" class="hidden" /></label><button type="button" onclick="openResetAllDataModal()" class="px-4 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-300 font-extrabold cursor-pointer">🗑️ সব রিসেট</button></div></div>`:''}
         </div>
       `;
     }
