@@ -2045,13 +2045,98 @@
         <div class="space-y-4">
           <div class="bg-white rounded-2xl p-4 border border-slate-200 flex flex-wrap items-center justify-between gap-2">
             <div><h2 class="text-base font-extrabold text-slate-900">✂️ টেইলার্স আইটেম ও মজুরি তালিকা (${toBnNum(state.garments.length)} টি)</h2><p class="text-xs text-slate-500">নতুন পোশাক যোগ, মাপের ঘর, ডিজাইন ও রেট, কাস্টম সার্চেবল ড্রপডাউন (🏷️ ট্যাগ টিকসহ) ও ডিলিট</p></div>
-            ${isMasterAdmin() ? `<button type="button" onclick="openAddNewGarmentModal()" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold cursor-pointer">+ নতুন পোশাক যোগ</button>` : ''}
+            ${isMasterAdmin() ? `<div class="flex flex-wrap gap-2"><button type="button" onclick="openQuickCopyGarmentSetupModal()" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold cursor-pointer">📋 সেটআপ কপি করুন</button><button type="button" onclick="openAddNewGarmentModal()" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold cursor-pointer">+ নতুন পোশাক যোগ</button></div>` : ''}
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
             ${state.garments.map((g) => `<div class="bg-white rounded-2xl p-4 border border-slate-200 flex items-center justify-between gap-2"><div class="min-w-0"><div class="font-extrabold text-sm text-slate-900">${g.icon || '👘'} ${g.name}</div><div class="text-slate-500 mt-0.5">মজুরি: <b>${formatTk(g.price)}</b> • কারিগর: <b>${formatTk(g.karigorFee)}</b> • কমপ্লিট: <b>${formatTk(g.completeFee || 30)}</b></div><div class="text-[10px] text-emerald-700 font-bold mt-0.5">মাপ: ${toBnNum((g.fields || []).length)} টি • ডিজাইন: ${toBnNum((g.designs || []).length)} টি • ড্রপডাউন: ${toBnNum((g.customDropdowns || []).length)} টি</div></div>${isMasterAdmin() ? `<div class="flex items-center gap-1.5 shrink-0"><button type="button" onclick="openEditGarmentDesignsModal('${g.id}')" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-extrabold cursor-pointer">✏️ এডিট</button><button type="button" onclick="openDeleteGarmentModal('${g.id}')" class="px-2.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-extrabold cursor-pointer" title="ডিলিট">🗑️</button></div>` : ''}</div>`).join('')}
           </div>
         </div>
       `;
+    }
+    function openQuickCopyGarmentSetupModal() {
+      if (!requireMasterGuard('সেটআপ কপি')) return;
+      const list = state.garments || [];
+      if (list.length < 2) { showToast('কপি করার জন্য অন্তত ২টি পোশাক থাকতে হবে!', 'warn'); return; }
+      const firstId = list[0].id;
+      openModal(`
+        <div class="px-5 py-4 border-b bg-teal-800 text-white flex justify-between items-center">
+          <div>
+            <h3 class="text-sm sm:text-base font-extrabold text-amber-300">📋 এক ক্লিকে সেটআপ কপি করুন</h3>
+            <p class="text-[11px] text-teal-100">যেকোনো একটি আইটেম থেকে হুবহু অন্য আইটেমে কপি করুন</p>
+          </div>
+          <button type="button" onclick="closeModal()" class="text-white cursor-pointer text-base">✕</button>
+        </div>
+        <div class="p-4 sm:p-5 space-y-3.5 max-h-[80vh] overflow-y-auto text-xs">
+          <div class="p-3 rounded-xl bg-teal-50 border border-teal-200 space-y-1.5">
+            <label class="block font-extrabold text-teal-950">১. কোন আইটেম থেকে কপি করবেন?</label>
+            <select id="qcopy-src-id" onchange="renderQuickCopyTargetsList()" class="w-full px-3 py-2 rounded-xl border-2 border-teal-500 bg-white font-extrabold text-sm outline-none">
+              ${list.map((g) => `<option value="${g.id}">${g.icon || '👘'} ${g.name} (মজুরি: ${formatTk(g.price)})</option>`).join('')}
+            </select>
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <div class="font-extrabold text-slate-900">২. কী কী কপি করবেন?</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              <label class="flex items-center gap-2 p-2 rounded-lg bg-white border cursor-pointer font-bold"><input id="qcopy-inc-rates" type="checkbox" checked class="accent-teal-700 w-4 h-4" /><span>💰 মূল মজুরি, কারিগর ফি ও কমপ্লিট ফি</span></label>
+              <label class="flex items-center gap-2 p-2 rounded-lg bg-white border cursor-pointer font-bold"><input id="qcopy-inc-fields" type="checkbox" checked class="accent-teal-700 w-4 h-4" /><span>📏 মাপের ঘরসমূহ (Fields)</span></label>
+              <label class="flex items-center gap-2 p-2 rounded-lg bg-white border cursor-pointer font-bold"><input id="qcopy-inc-designs" type="checkbox" checked class="accent-teal-700 w-4 h-4" /><span>🎨 ডিজাইন (চেকবক্স) ও ২টি রেট</span></label>
+              <label class="flex items-center gap-2 p-2 rounded-lg bg-white border cursor-pointer font-bold"><input id="qcopy-inc-dd" type="checkbox" checked class="accent-teal-700 w-4 h-4" /><span>🔽 ডিজাইন ড্রপডাউন গ্রুপসমূহ</span></label>
+            </div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-amber-50/60 border border-amber-200 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-extrabold text-amber-950">৩. কোন কোন আইটেমে বসাবেন? (আগেরগুলো বাতিল হবে)</span>
+              <button type="button" onclick="toggleAllQuickCopyTargets()" class="px-2.5 py-1 rounded-lg bg-white border border-amber-400 text-amber-950 font-extrabold text-[11px] cursor-pointer">সব সিলেক্ট / আনসিলেক্ট</button>
+            </div>
+            <div id="qcopy-targets-wrap" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pr-1"></div>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2 border-t">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border font-bold cursor-pointer">বাতিল</button>
+            <button type="button" onclick="confirmQuickCopyGarmentSetup()" class="px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-extrabold shadow cursor-pointer">✓ কপি নিশ্চিত করুন</button>
+          </div>
+        </div>
+      `, 'max-w-2xl');
+      renderQuickCopyTargetsList(firstId);
+    }
+    function renderQuickCopyTargetsList(forceSrcId = '') {
+      const wrap = document.getElementById('qcopy-targets-wrap'); if (!wrap) return;
+      const srcId = forceSrcId || document.getElementById('qcopy-src-id')?.value || '';
+      const others = (state.garments || []).filter((g) => g.id !== srcId);
+      wrap.innerHTML = others.map((og) => `<label class="flex items-center gap-2 p-2 rounded-lg bg-white border border-slate-200 hover:bg-teal-50 cursor-pointer"><input type="checkbox" value="${og.id}" class="qcopy-tgt-chk accent-teal-700 w-4 h-4" /><span class="font-bold text-slate-800 truncate">${og.icon || '👘'} ${og.name}</span></label>`).join('');
+    }
+    function toggleAllQuickCopyTargets() {
+      const chks = Array.from(document.querySelectorAll('.qcopy-tgt-chk'));
+      const allChecked = chks.length > 0 && chks.every((c) => c.checked);
+      chks.forEach((c) => { c.checked = !allChecked; });
+    }
+    function confirmQuickCopyGarmentSetup() {
+      if (!requireMasterGuard('সেটআপ কপি')) return;
+      const srcId = document.getElementById('qcopy-src-id')?.value || '';
+      const src = (state.garments || []).find((g) => g.id === srcId);
+      if (!src) { showToast('সঠিক সোর্স আইটেম পাওয়া যায়নি!', 'warn'); return; }
+      const targetIds = Array.from(document.querySelectorAll('.qcopy-tgt-chk:checked')).map((c) => c.value);
+      if (targetIds.length === 0) { showToast('অন্তত একটি আইটেমে টিক দিন!', 'warn'); return; }
+      const incRates = Boolean(document.getElementById('qcopy-inc-rates')?.checked);
+      const incFields = Boolean(document.getElementById('qcopy-inc-fields')?.checked);
+      const incDesigns = Boolean(document.getElementById('qcopy-inc-designs')?.checked);
+      const incDd = Boolean(document.getElementById('qcopy-inc-dd')?.checked);
+      if (!incRates && !incFields && !incDesigns && !incDd) { showToast('কী কী কপি করবেন তাতে টিক দিন!', 'warn'); return; }
+      let count = 0;
+      targetIds.forEach((tId) => {
+        const t = (state.garments || []).find((g) => g.id === tId);
+        if (!t) return;
+        if (incRates) { t.price = Number(src.price || 0); t.karigorFee = Number(src.karigorFee || 0); t.completeFee = Number(src.completeFee || 30); }
+        if (incFields) { t.fields = JSON.parse(JSON.stringify(src.fields || [])); }
+        if (incDesigns) { t.designs = JSON.parse(JSON.stringify(src.designs || [])); t.designRates = JSON.parse(JSON.stringify(src.designRates || {})); }
+        if (incDd) { t.customDropdowns = JSON.parse(JSON.stringify(src.customDropdowns || [])); }
+        count += 1;
+      });
+      persistState();
+      closeModal();
+      showToast(`✓ "${src.name}" থেকে ${toBnNum(count)} টি আইটেমে সফলভাবে কপি হয়েছে!`, 'success');
+      renderApp();
     }
     function openDeleteGarmentModal(grmId) {
       if (!requireMasterGuard('পোশাক ডিলিট')) return;
@@ -2161,6 +2246,7 @@
               </div>
               <div class="bg-white p-3 rounded-xl border border-teal-200 space-y-1.5">
                 <div class="font-extrabold text-slate-800 mb-1">কী কী কপি করবেন?</div>
+                <label class="flex items-center gap-2 font-bold cursor-pointer"><input id="edg-copy-inc-rates" type="checkbox" checked class="accent-teal-700 w-4 h-4" /><span>💰 মূল মজুরি, কারিগর ফি ও কমপ্লিট ফি</span></label>
                 <label class="flex items-center gap-2 font-bold cursor-pointer"><input id="edg-copy-inc-designs" type="checkbox" checked class="accent-teal-700 w-4 h-4" /><span>🎨 ডিজাইন (চেকবক্স) ও ২টি রেট</span></label>
                 <label class="flex items-center gap-2 font-bold cursor-pointer"><input id="edg-copy-inc-dd" type="checkbox" checked class="accent-teal-700 w-4 h-4" /><span>🔽 ডিজাইন ড্রপডাউন গ্রুপসমূহ (ট্যাগ টিকসহ)</span></label>
                 <label class="flex items-center gap-2 font-bold cursor-pointer"><input id="edg-copy-inc-fields" type="checkbox" class="accent-teal-700 w-4 h-4" /><span>📏 মাপের ঘরসমূহ (Fields)</span></label>
@@ -2263,15 +2349,20 @@
       if (!requireMasterGuard('ডিজাইন কপি')) return;
       const targetIds = Array.from(document.querySelectorAll('.edg-copy-tgt-chk:checked')).map((c) => c.value);
       if (targetIds.length === 0) { showToast('অন্তত একটি আইটেমে টিক দিন!', 'warn'); return; }
+      const incRates = Boolean(document.getElementById('edg-copy-inc-rates')?.checked);
       const incDesigns = Boolean(document.getElementById('edg-copy-inc-designs')?.checked);
       const incDd = Boolean(document.getElementById('edg-copy-inc-dd')?.checked);
       const incFields = Boolean(document.getElementById('edg-copy-inc-fields')?.checked);
-      if (!incDesigns && !incDd && !incFields) { showToast('কী কী কপি করবেন তাতে টিক দিন!', 'warn'); return; }
+      if (!incRates && !incDesigns && !incDd && !incFields) { showToast('কী কী কপি করবেন তাতে টিক দিন!', 'warn'); return; }
+      const livePrice = Number(document.getElementById('edg-price')?.value || 0);
+      const liveKfee = Number(document.getElementById('edg-kfee')?.value || 0);
+      const liveCfee = Number(document.getElementById('edg-cfee')?.value || 30);
       const liveData = readEdgFormData();
       let copiedCount = 0;
       targetIds.forEach((tId) => {
         const t = state.garments.find((g) => g.id === tId);
         if (!t) return;
+        if (incRates) { t.price = livePrice; t.karigorFee = liveKfee; t.completeFee = liveCfee; }
         if (incDesigns) { t.designs = JSON.parse(JSON.stringify(liveData.designs)); t.designRates = JSON.parse(JSON.stringify(liveData.designRates)); }
         if (incDd) { t.customDropdowns = JSON.parse(JSON.stringify(liveData.customDropdowns)); }
         if (incFields && liveData.fields.length > 0) { t.fields = [...liveData.fields]; }
